@@ -1,52 +1,54 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { 
-  StyleSheet, 
-  Text, 
-  View, 
-  TextInput, 
-  TouchableOpacity, 
-  StatusBar, 
-  KeyboardAvoidingView, 
-  Platform, 
-  ScrollView, 
-  Animated, 
-  Alert, 
-  Dimensions, 
-  Modal, 
-  Switch, 
-  RefreshControl, 
-  useColorScheme, 
-  TouchableWithoutFeedback,
-  PanResponder,
-  ActivityIndicator,
-  LayoutAnimation,
-  UIManager,
-  AppState,
-  Easing,
-} from 'react-native';
-import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path, Line, Circle, Rect, Text as SvgText, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
-import DateTimePicker from '@react-native-community/datetimepicker';
-import * as Localization from 'expo-localization';
-import { Picker } from '@react-native-picker/picker';
-import { 
-  useFonts, 
-  Inter_400Regular, 
-  Inter_600SemiBold, 
-  Inter_700Bold, 
-  Inter_900Black 
-} from '@expo-google-fonts/inter';
 import { DancingScript_400Regular, DancingScript_700Bold } from '@expo-google-fonts/dancing-script';
-import * as Print from 'expo-print';
-import * as Sharing from 'expo-sharing';
-import * as FileSystem from 'expo-file-system';
+import {
+  Inter_400Regular,
+  Inter_600SemiBold,
+  Inter_700Bold,
+  Inter_900Black,
+  useFonts
+} from '@expo-google-fonts/inter';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import DateTimePicker from '@react-native-community/datetimepicker';
+import { Picker } from '@react-native-picker/picker';
+import * as FileSystem from 'expo-file-system';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as Linking from 'expo-linking';
+import * as Localization from 'expo-localization';
+import * as Print from 'expo-print';
 import { Pedometer } from 'expo-sensors';
+import * as Sharing from 'expo-sharing';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Animated,
+  AppState,
+  Dimensions,
+  Easing,
+  KeyboardAvoidingView,
+  Modal,
+  PanResponder,
+  Platform,
+  RefreshControl,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  TouchableWithoutFeedback,
+  UIManager,
+  useColorScheme,
+  Vibration,
+  View
+} from 'react-native';
 import AppleHealthKit from 'react-native-health';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Circle, Defs, G, Line, Path, Rect, Stop, LinearGradient as SvgLinearGradient, Text as SvgText } from 'react-native-svg';
 
 const AnimatedTouchableOpacity = Animated.createAnimatedComponent(TouchableOpacity);
+const AnimatedIcon = Animated.createAnimatedComponent(MaterialCommunityIcons);
 const { width } = Dimensions.get('window');
 
 const COUNTRY_LIST = [
@@ -75,17 +77,6 @@ if (Platform.OS === 'android') {
 
 const getFlagEmoji = (countryCode) => countryCode.toUpperCase().replace(/./g, char => String.fromCodePoint(char.charCodeAt(0) + 127397));
 
-const getEndOfWeek = (date) => {
-  const d = new Date(date);
-  const day = d.getDay();
-  // Week ends at 12 am on Sunday (Start of Sunday)
-  // If today is Sunday, the week ends next Sunday.
-  const diff = d.getDate() + (7 - day);
-  const target = new Date(d.setDate(diff));
-  target.setHours(0, 0, 0, 0);
-  return target;
-};
-
 // COMMON FOODS DATABASE (Fallback for generic items)
 const COMMON_FOODS = [
   { product_name: 'Apple (Medium)', nutriments: { 'energy-kcal_100g': 95, 'proteins_100g': 0.5, 'carbohydrates_100g': 25, 'fat_100g': 0.3 } },
@@ -113,26 +104,26 @@ const themes = {
   dark: {
     mode: 'dark',
     background: '#000000', // True Black
-    surface: 'rgba(28, 28, 30, 0.6)', // Glassy surface
-    surfaceHighlight: 'rgba(255, 255, 255, 0.08)', // Glassy highlight
+    surface: '#000000', // True Black surface
+    surfaceHighlight: '#1C1C1E', // Dark grey highlight
     text: '#ECEDEE',       // Off-white for reduced eye strain
     subtext: '#A1A1AA',    // Zinc 400
     primary: '#0A84FF',    // iOS Blue Dark
     primaryLight: '#5AC8FA', 
     secondary: '#30D158',  // iOS Green Dark
     accent: '#FF453A',     // iOS Red Dark
-    border: 'rgba(255, 255, 255, 0.15)', // Glass border
-    inputBg: 'rgba(39, 39, 42, 0.8)',    
+    border: '#333333', // Dark grey border
+    inputBg: '#1C1C1E',    
     cardShadow: '#000',
     shadowOpacity: 0.6,    // Stronger shadow
-    underlineColor: 'rgba(255,255,255,0.5)',
-    gradientColors: ['rgba(44, 44, 46, 0.75)', 'rgba(28, 28, 30, 0.75)'], // Glassy gradient
-    bgGradient: ['#2C3E50', '#000000'], // Subtle dark background gradient
+    underlineColor: '#333333',
+    gradientColors: ['#000000', '#000000'], // True black gradient
+    bgGradient: ['#000000', '#000000'], // True black background
   },
   light: {
     mode: 'light',
     background: '#F2F2F7', // iOS System Gray 6
-    surface: 'rgba(255, 255, 255, 0.75)', // Glassy surface
+    surface: 'rgba(255, 255, 255, 0.95)', // Glassy surface
     surfaceHighlight: 'rgba(255, 255, 255, 0.5)', // Glassy highlight
     text: '#0F172A',       // Slate 900
     subtext: '#64748B',    // Slate 500
@@ -140,7 +131,7 @@ const themes = {
     primaryLight: '#5AC8FA', // Light Blue
     secondary: '#34C759',  // Green
     accent: '#FF3B30',     // Red
-    border: 'rgba(255, 255, 255, 0.6)', // Glass border
+    border: 'rgba(0, 0, 0, 0.1)', // Darker border for visibility
     inputBg: 'rgba(255, 255, 255, 0.8)', // Semi-transparent inputs
     cardShadow: '#000',
     shadowOpacity: 0.2,    // Defined shadow opacity
@@ -256,71 +247,326 @@ const WalkingMan = ({ color }) => {
   );
 };
 
-const LogCardItem = ({ meal, theme, styles, mealMacros, onViewLog, onAddFood, index }) => {
-  const fadeAnim = useRef(new Animated.Value(1)).current;
-  const pulseAnim = useRef(new Animated.Value(1)).current;
-
-  useEffect(() => {
-    const pulse = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, { toValue: 1.1, duration: 800, useNativeDriver: true }),
-        Animated.timing(pulseAnim, { toValue: 1, duration: 800, useNativeDriver: true })
-      ])
-    );
-    pulse.start();
-    return () => pulse.stop();
-  }, []);
+const SwipeableRow = ({ children, onDelete, theme }) => {
+  const translateX = useRef(new Animated.Value(0)).current;
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_, gestureState) => {
+        return Math.abs(gestureState.dx) > 10 && Math.abs(gestureState.dy) < 10;
+      },
+      onPanResponderMove: (_, gestureState) => {
+        if (gestureState.dx < 0) {
+           translateX.setValue(Math.max(gestureState.dx, -60));
+        }
+      },
+      onPanResponderRelease: (_, gestureState) => {
+        if (gestureState.dx < -30) {
+           Animated.spring(translateX, { toValue: -60, useNativeDriver: true }).start();
+        } else {
+           Animated.spring(translateX, { toValue: 0, useNativeDriver: true }).start();
+        }
+      },
+      onPanResponderTerminate: () => {
+         Animated.spring(translateX, { toValue: 0, useNativeDriver: true }).start();
+      }
+    })
+  ).current;
 
   return (
-    <Animated.View
-      style={[
-        { 
-          opacity: fadeAnim,
-        }
-      ]}
-    >
-      <LinearGradient
-        colors={theme.gradientColors}
-        style={[
-          styles.logCard, 
-          { flexDirection: 'column', alignItems: 'stretch', paddingHorizontal: 14, paddingBottom: 20, paddingTop: 14, borderRadius: 24 }
-        ]}
+    <View style={{ marginBottom: 8 }}>
+      <View style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 60, justifyContent: 'center', alignItems: 'center' }}>
+        <TouchableOpacity onPress={onDelete} style={{ width: 36, height: 36, backgroundColor: theme.accent, borderRadius: 18, justifyContent: 'center', alignItems: 'center' }}>
+           <Ionicons name="trash" size={18} color="#FFF" />
+        </TouchableOpacity>
+      </View>
+      <Animated.View 
+        style={{ transform: [{ translateX }], backgroundColor: theme.surface, borderRadius: 12 }} 
+        {...panResponder.panHandlers}
       >
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Ionicons name={meal.icon} size={22} color={meal.color} style={{ marginRight: 8 }} />
-            <Text style={[styles.logCardTitle, { fontSize: 18 }]}>{meal.name}</Text>
+        {children}
+      </Animated.View>
+    </View>
+  );
+};
+
+const WeeklyChart = ({ title, data = [], unit, color, theme, target }) => {
+  const safeData = Array.isArray(data) ? data : [];
+  
+  const maxData = Math.max(...safeData, 0);
+  const yMax = maxData > 0 ? maxData : (target || 10);
+  const yMin = 0;
+  const range = yMax - yMin || 1;
+
+  const chartHeight = 120;
+  const leftPadding = 32;
+  const chartWidth = width - 55 - leftPadding; 
+  const barWidth = (chartWidth / 7) * 0.65;
+  const spacing = (chartWidth / 7);
+  const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  const getY = (val) => chartHeight - ((val - yMin) / range) * chartHeight;
+  const minBarHeight = 2;
+
+  return (
+    <View style={{ 
+        backgroundColor: theme.surface, 
+        padding: 16, 
+        borderRadius: 24, 
+        marginBottom: 16, 
+        borderWidth: 1, 
+        borderColor: theme.border,
+        shadowColor: theme.cardShadow,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: theme.shadowOpacity * 0.5,
+        shadowRadius: 8,
+        elevation: 4
+    }}>
+      <View style={{ marginBottom: 20 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
+              <Text style={{ color: theme.text, fontSize: 18, fontWeight: 'bold' }}>{title}</Text>
+              <Text style={{ color: theme.subtext, fontSize: 12 }}>Goal: {target}</Text>
           </View>
-          <Text style={{ fontSize: 13, color: theme.subtext, fontWeight: '500' }}>
-            {`${mealMacros.calories} kcal  P: ${mealMacros.protein}g  C: ${mealMacros.carbs}g  F: ${mealMacros.fat}g`}
-          </Text>
+          <View style={{ height: 3, backgroundColor: theme.underlineColor, borderRadius: 1.5, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.3, shadowRadius: 1, elevation: 2 }} />
+          <Text style={{ color: theme.subtext, fontSize: 12, marginTop: 5 }}>Weekly Avg: {Math.round(safeData.reduce((a,b)=>a+b,0)/7)}</Text>
       </View>
+      
+      <View style={{ flexDirection: 'row' }}>
+        <View style={{ width: leftPadding, height: chartHeight, marginRight: 4 }}>
+            <Svg width={leftPadding} height={chartHeight + 20} style={{ position: 'absolute', top: 0, left: 0 }}>
+                {[
+                    { val: yMax, label: Math.round(yMax).toString() },
+                    { val: yMax * (2/3), label: Math.round(yMax * (2/3)).toString() },
+                    { val: yMax * (1/3), label: Math.round(yMax * (1/3)).toString() },
+                    { val: 0, label: '0' },
+                ].map((item, i) => {
+                    if (item.val === undefined || item.val === null) return null;
+                    const yPos = getY(item.val);
+                    const safeY = Math.min(Math.max(yPos, 10), chartHeight - 5);
+                    return (
+                        <SvgText
+                            key={i}
+                            x={leftPadding}
+                            y={safeY + 4}
+                            fontSize="9"
+                            fill={item.color || theme.subtext}
+                            textAnchor="end"
+                            fontWeight="500"
+                        >
+                            {item.label}
+                        </SvgText>
+                    );
+                })}
+            </Svg>
+        </View>
+        <View>
+        <Svg width={chartWidth} height={chartHeight + 30}>
+          <Defs>
+            <SvgLinearGradient id={`grad-${title.replace(/\s+/g, '')}`} x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={color} stopOpacity="0.9" />
+                <Stop offset="1" stopColor={color} stopOpacity="0.2" />
+            </SvgLinearGradient>
+            <SvgLinearGradient id={`grad-track-${title.replace(/\s+/g, '')}`} x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={theme.subtext} stopOpacity="0.05" />
+                <Stop offset="1" stopColor={theme.subtext} stopOpacity="0.02" />
+            </SvgLinearGradient>
+          </Defs>
+          {/* Grid Lines */}
+          {/* Horizontal Grid Lines */}
+          {[0, 1/3, 2/3].map((t) => (
+             <Line
+               key={`h-${t}`}
+               x1="0"
+               y1={chartHeight * (1 - t)}
+               x2={chartWidth}
+               y2={chartHeight * (1 - t)}
+               stroke={theme.border}
+               strokeWidth="1"
+               strokeDasharray="4 4"
+             />
+          ))}
 
-      <View style={{ height: 3, backgroundColor: theme.underlineColor, borderRadius: 1.5, marginBottom: 6, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.3, shadowRadius: 1, elevation: 2 }} />
-
-      <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 12 }}>
-          <TouchableOpacity 
-            onPress={onViewLog}
-            style={{ flexDirection: 'row', alignItems: 'center', padding: 10 }}
-          >
-              <Ionicons name="list-outline" size={18} color={theme.subtext} style={{ marginRight: 6 }} />
-              <Text style={{ color: theme.subtext, fontSize: 14, fontWeight: '600' }}>View Log</Text>
-          </TouchableOpacity>
-
-          <View style={{ width: 1, height: 16, backgroundColor: theme.border, marginHorizontal: 10 }} />
-
-          <TouchableOpacity 
-            onPress={onAddFood}
-            style={{ padding: 10 }}
-          >
-            <Animated.View style={{ flexDirection: 'row', alignItems: 'center', transform: [{ scale: pulseAnim }] }}>
-              <Ionicons name="add-circle-outline" size={18} color={theme.primary} style={{ marginRight: 6 }} />
-              <Text style={{ color: theme.primary, fontSize: 14, fontWeight: '600' }}>Add Food</Text>
-            </Animated.View>
-          </TouchableOpacity>
+          {safeData.map((value, index) => {
+            const rawBarHeight = ((value - yMin) / range) * chartHeight;
+            const barHeight = Math.max(rawBarHeight, minBarHeight);
+            return (
+              <G key={index}>
+                {/* Background Track */}
+                <Rect
+                  x={index * spacing + (spacing - barWidth) / 2}
+                  y={0}
+                  width={barWidth}
+                  height={chartHeight}
+                  fill={`url(#grad-track-${title.replace(/\s+/g, '')})`}
+                  rx={3}
+                />
+                <Rect
+                  x={index * spacing + (spacing - barWidth) / 2}
+                  y={chartHeight - barHeight}
+                  width={barWidth}
+                  height={barHeight}
+                  fill={`url(#grad-${title.replace(/\s+/g, '')})`}
+                  rx={3}
+                />
+                <SvgText
+                  x={index * spacing + spacing / 2}
+                  y={chartHeight + 20}
+                  fontSize="12"
+                  fill={theme.subtext}
+                  textAnchor="middle"
+                  fontWeight="600"
+                >
+                  {days[index]}
+                </SvgText>
+              </G>
+            );
+          })}
+        </Svg>
       </View>
-      </LinearGradient>
-    </Animated.View>
+      </View>
+    </View>
+  );
+};
+
+const WeightLineChart = ({ data, theme, unit }) => {
+  const [selectedPoint, setSelectedPoint] = useState(null);
+  if (!data || data.length < 2) return null;
+
+  const chartHeight = 160;
+  const leftPadding = 30;
+  const bottomPadding = 20;
+  const chartWidth = width - 55 - leftPadding;
+  const chartPaddingHorizontal = 10;
+
+  const chartColor = theme.mode === 'dark' ? '#FFFFFF' : '#000000';
+  
+  const weights = data.map(d => d.weight);
+  const maxRecorded = Math.max(...weights);
+  const minRecorded = Math.min(...weights);
+  const yMax = maxRecorded * 1.02;
+  const yMin = minRecorded * 0.98;
+  const yMid = (yMax + yMin) / 2;
+  const range = yMax - yMin || 1;
+
+  const getX = (index) => chartPaddingHorizontal + (index / (data.length - 1)) * (chartWidth - 2 * chartPaddingHorizontal);
+  const getY = (weight) => chartHeight - ((weight - yMin) / range) * chartHeight;
+
+  let linePath = `M ${getX(0)} ${getY(weights[0])}`;
+  weights.forEach((w, i) => {
+    if (i === 0) return;
+    linePath += ` L ${getX(i)} ${getY(w)}`;
+  });
+
+  const areaPath = `${linePath} L ${getX(weights.length - 1)} ${chartHeight} L ${getX(0)} ${chartHeight} Z`;
+
+  return (
+     <View style={{ 
+        backgroundColor: theme.surface, 
+        padding: 16, 
+        borderRadius: 24, 
+        marginBottom: 16, 
+        borderWidth: 1, 
+        borderColor: theme.border,
+        shadowColor: theme.cardShadow,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: theme.shadowOpacity * 0.5,
+        shadowRadius: 8,
+        elevation: 4
+    }}>
+      <View style={{ marginBottom: 10 }}>
+          <Text style={{ color: theme.text, fontSize: 18, fontWeight: 'bold', marginBottom: 5 }}>Weight</Text>
+          <View style={{ height: 3, backgroundColor: theme.underlineColor, borderRadius: 1.5, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.3, shadowRadius: 1, elevation: 2 }} />
+      </View>
+      <View style={{ flexDirection: 'row' }}>
+         <View style={{ width: leftPadding, height: chartHeight, marginRight: 4 }}>
+            <Svg width={leftPadding} height={chartHeight + 20} style={{ position: 'absolute', top: 0, left: 0 }}>
+                {[
+                    { val: yMax, label: Math.round(yMax).toString() },
+                    { val: yMid, label: Math.round(yMid).toString() },
+                    { val: yMin, label: Math.round(yMin).toString() },
+                ].map((item, i) => {
+                    const yPos = getY(item.val || 0);
+                    const safeY = Math.min(Math.max(yPos, 10), chartHeight - 5);
+                    return (
+                        <SvgText
+                            key={i}
+                            x={leftPadding}
+                            y={safeY + 4}
+                            fontSize="9"
+                            fill={item.color || theme.subtext}
+                            textAnchor="end"
+                            fontWeight="500"
+                        >
+                            {item.label}
+                        </SvgText>
+                    );
+                })}
+            </Svg>
+         </View>
+         <View>
+            <Svg width={chartWidth} height={chartHeight + bottomPadding}>
+                <Defs>
+                    <SvgLinearGradient id="weightGradient" x1="0" y1="0" x2="0" y2="1">
+                        <Stop offset="0" stopColor={chartColor} stopOpacity="0.5" />
+                        <Stop offset="1" stopColor={chartColor} stopOpacity="0.0" />
+                    </SvgLinearGradient>
+                </Defs>
+                <Path d={areaPath} fill="url(#weightGradient)" />
+                <Path d={linePath} stroke={chartColor} strokeWidth="3" fill="none" />
+                
+                {data.map((d, i) => (
+                    <G key={i} onPress={() => setSelectedPoint({ ...d, x: getX(i), y: getY(d.weight) })}>
+                        <Rect
+                            x={getX(i) - 15}
+                            y={0}
+                            width={30}
+                            height={chartHeight}
+                            fill="transparent"
+                        />
+                        <Circle cx={getX(i)} cy={getY(d.weight)} r="4" fill={theme.surface} stroke={chartColor} strokeWidth="2" />
+                    </G>
+                ))}
+
+                {selectedPoint && (
+                    <G>
+                        <Line
+                            x1={selectedPoint.x}
+                            y1={selectedPoint.y}
+                            x2={selectedPoint.x}
+                            y2={chartHeight}
+                            stroke={theme.subtext}
+                            strokeWidth="1"
+                            strokeDasharray="2 2"
+                        />
+                        <Circle cx={selectedPoint.x} cy={selectedPoint.y} r="6" fill={theme.primary} />
+                        <SvgText
+                            x={Math.min(Math.max(selectedPoint.x, 30), chartWidth - 30)}
+                            y={selectedPoint.y - 25}
+                            fontSize="12"
+                            fill={theme.text}
+                            textAnchor="middle"
+                            fontWeight="bold"
+                        >
+                            {`${selectedPoint.weight} ${unit}`}
+                        </SvgText>
+                        <SvgText
+                            x={Math.min(Math.max(selectedPoint.x, 30), chartWidth - 30)}
+                            y={selectedPoint.y - 12}
+                            fontSize="10"
+                            fill={theme.subtext}
+                            textAnchor="middle"
+                        >
+                            {new Date(selectedPoint.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                        </SvgText>
+                    </G>
+                )}
+
+                {!selectedPoint && data.map((d, i) => (
+                    <SvgText key={i} x={getX(i)} y={chartHeight + 15} fontSize="10" fill={theme.subtext} textAnchor="middle">{new Date(d.date).toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' })}</SvgText>
+                ))}
+            </Svg>
+         </View>
+      </View>
+    </View>
   );
 };
 
@@ -358,6 +604,8 @@ export default function App() {
   const [dob, setDob] = useState(null);
   const [showDobPicker, setShowDobPicker] = useState(false);
   const [height, setHeight] = useState('');
+  const [targetDate, setTargetDate] = useState(null);
+  const [showTargetDatePicker, setShowTargetDatePicker] = useState(false);
   const [showHeightPicker, setShowHeightPicker] = useState(false);
   const [activePicker, setActivePicker] = useState(null); // 'steps', 'currentWeight', 'goalWeight', 'intakeCalories', 'activeCalories', 'water', 'sleep'
   const [currentWeight, setCurrentWeight] = useState('');
@@ -408,13 +656,12 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false);
   const [calendarView, setCalendarView] = useState('day');
   const [pickerDate, setPickerDate] = useState(new Date());
-  const [trendsDate, setTrendsDate] = useState(getEndOfWeek(new Date()));
-  
-  const [showExportModal, setShowExportModal] = useState(false);
-  const [exportStep, setExportStep] = useState('type'); // 'type', 'period', 'format'
+  const [trendsDate, setTrendsDate] = useState(new Date());
+  const [showShareModal, setShowShareModal] = useState(false);
   const [exportType, setExportType] = useState('weekly');
   const [exportDate, setExportDate] = useState(new Date());
-  const [exportLoading, setExportLoading] = useState(null);
+  const [exportFormat, setExportFormat] = useState('pdf');
+  
   const [searchResults, setSearchResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
@@ -422,9 +669,15 @@ export default function App() {
   const [dailySteps, setDailySteps] = useState(0);
   const [dailyActiveCalories, setDailyActiveCalories] = useState(0);
   const [dailyActiveTime, setDailyActiveTime] = useState(0);
+  const [permissionDenied, setPermissionDenied] = useState(false);
+  const [showDataSources, setShowDataSources] = useState(false);
+  const [weeklySteps, setWeeklySteps] = useState(new Array(7).fill(0));
+  const [weeklyActiveCalories, setWeeklyActiveCalories] = useState(new Array(7).fill(0));
+  const [weeklyActiveTime, setWeeklyActiveTime] = useState(new Array(7).fill(0));
 
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const progressAnim = useRef(new Animated.Value(0)).current;
+  const permissionAnim = useRef(new Animated.Value(0)).current;
 
   const [personalInfoExpanded, setPersonalInfoExpanded] = useState(true);
   const [goalsExpanded, setGoalsExpanded] = useState(true);
@@ -441,6 +694,31 @@ export default function App() {
   }), [baseTheme, customAccentColor]);
   const styles = useMemo(() => createStyles(theme), [theme]);
 
+  const bmiData = useMemo(() => {
+    if (!height || !currentWeight) return null;
+    const h = parseFloat(height);
+    const w = parseFloat(currentWeight);
+    if (!h || !w) return null;
+
+    let bmiVal = 0;
+    if (useMetric) {
+      bmiVal = w / Math.pow(h / 100, 2);
+    } else {
+      bmiVal = 703 * w / Math.pow(h, 2);
+    }
+    
+    const value = bmiVal.toFixed(1);
+    let category = 'Normal';
+    let color = theme.secondary;
+    
+    if (bmiVal < 18.5) { category = 'Underweight'; color = '#5AC8FA'; }
+    else if (bmiVal < 25) { category = 'Normal'; color = theme.secondary; }
+    else if (bmiVal < 30) { category = 'Overweight'; color = '#FF9500'; }
+    else { category = 'Obese'; color = '#FF3B30'; }
+
+    return { value, category, color };
+  }, [height, currentWeight, useMetric, theme]);
+
   const [fontsLoaded] = useFonts({
     Inter_400Regular,
     Inter_600SemiBold,
@@ -454,65 +732,218 @@ export default function App() {
     const now = new Date();
     const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
+    const fetchPedometerData = async () => {
+      try {
+        const isAvailable = await Pedometer.isAvailableAsync();
+        if (isAvailable) {
+          const end = new Date();
+          const stepResult = await Pedometer.getStepCountAsync(startOfDay, end);
+          if (stepResult) {
+            setDailySteps(stepResult.steps);
+            setDailyActiveCalories(Math.round(stepResult.steps * 0.045));
+            setDailyActiveTime(Math.round(stepResult.steps / 110));
+            setPermissionDenied(false);
+          }
+        } else {
+          setPermissionDenied(true);
+        }
+      } catch (e) {
+        console.log('Pedometer error:', e);
+        setPermissionDenied(true);
+      }
+    };
+
     if (Platform.OS === 'ios') {
       const permissions = {
         permissions: {
           read: [
             AppleHealthKit.Constants.Permissions.Steps,
             AppleHealthKit.Constants.Permissions.ActiveEnergyBurned,
+            AppleHealthKit.Constants.Permissions.AppleExerciseTime,
+            AppleHealthKit.Constants.Permissions.DistanceWalkingRunning,
+            AppleHealthKit.Constants.Permissions.FlightsClimbed,
           ],
         },
       };
 
       AppleHealthKit.initHealthKit(permissions, (error) => {
-        if (!error) {
-          const options = { startDate: startOfDay.toISOString() };
+        if (error) {
+          console.log('[HealthKit] Initialization failed:', error);
+          fetchPedometerData();
+        } else {
+          const options = { 
+            startDate: startOfDay.toISOString(),
+            includeManuallyAdded: true
+          };
           
-          AppleHealthKit.getStepCount(options, (err, results) => {
-            if (!err && results) {
-              setDailySteps(results.value);
-              // Update estimates based on real steps
-              setDailyActiveCalories(Math.round(results.value * 0.045));
-              setDailyActiveTime(Math.round(results.value / 110));
+          const getSteps = new Promise(resolve => {
+            if (AppleHealthKit.getStepCount) {
+              AppleHealthKit.getStepCount(options, (err, results) => {
+                if (!err && results?.value > 0) {
+                  resolve(results.value);
+                } else {
+                  resolve(0);
+                }
+              });
+            } else {
+              resolve(0);
             }
           });
+
+          const getCalories = new Promise(resolve => {
+            if (AppleHealthKit.getActiveEnergyBurned) {
+              AppleHealthKit.getActiveEnergyBurned(options, (err, results) => {
+                if (err || !results) resolve(0);
+                else {
+                  const total = Array.isArray(results) ? results.reduce((acc, curr) => acc + curr.value, 0) : 0;
+                  resolve(total);
+                }
+              });
+            } else {
+              resolve(0);
+            }
+          });
+
+          const getTime = new Promise(resolve => {
+            if (AppleHealthKit.getAppleExerciseTime) {
+              AppleHealthKit.getAppleExerciseTime(options, (err, results) => {
+                if (err || !results) resolve(0);
+                else {
+                  const total = Array.isArray(results) ? results.reduce((acc, curr) => acc + curr.value, 0) : 0;
+                  resolve(total);
+                }
+              });
+            } else {
+              resolve(0);
+            }
+          });
+
+          Promise.all([getSteps, getCalories, getTime]).then(async ([steps, calories, time]) => {
+            let finalSteps = steps;
+            let finalCalories = calories;
+            let finalTime = time;
+
+            // If HealthKit steps are 0, try Pedometer as fallback immediately
+            if (finalSteps === 0) {
+              try {
+                const isAvailable = await Pedometer.isAvailableAsync();
+                if (isAvailable) {
+                  const end = new Date();
+                  const stepResult = await Pedometer.getStepCountAsync(startOfDay, end);
+                  if (stepResult && stepResult.steps > 0) {
+                    finalSteps = stepResult.steps;
+                  }
+                }
+              } catch (e) {
+                console.log('Pedometer fallback error:', e);
+              }
+            }
+
+            setDailySteps(finalSteps);
+            setDailyActiveCalories(finalCalories > 0 ? Math.round(finalCalories) : Math.round(finalSteps * 0.045));
+            setDailyActiveTime(finalTime > 0 ? Math.round(finalTime) : Math.round(finalSteps / 110));
+            setPermissionDenied(false);
+          });
+        }
+      });
+    } else {
+      fetchPedometerData();
+    }
+  }, []);
+
+  const fetchTrendsData = useCallback(() => {
+    if (Platform.OS !== 'ios') return;
+
+    console.log('[Trends] Updating weekly charts...');
+
+    const now = new Date(trendsDate);
+    const day = now.getDay();
+    const diff = now.getDate() - day + (day === 0 ? -6 : 1); // Adjust to Monday
+    const startOfWeek = new Date(now.setDate(diff));
+    startOfWeek.setHours(0, 0, 0, 0);
+    
+    const endOfWeek = new Date(startOfWeek);
+    endOfWeek.setDate(endOfWeek.getDate() + 7);
+
+    const options = {
+      startDate: startOfWeek.toISOString(),
+      endDate: endOfWeek.toISOString(),
+      includeManuallyAdded: true,
+    };
+
+    const processSamples = (samples) => {
+      const data = new Array(7).fill(0);
+      if (!samples || !Array.isArray(samples)) return data;
+      
+      samples.forEach(s => {
+        const d = new Date(s.startDate);
+        // Calculate index based on day of week (Mon=0, Sun=6)
+        let dayIndex = d.getDay() - 1;
+        if (dayIndex === -1) dayIndex = 6; // Sunday
+        
+        if (dayIndex >= 0 && dayIndex < 7) {
+          data[dayIndex] += s.value;
+        }
+      });
+      return data.map(v => Math.round(v));
+    };
+
+    // Fetch daily steps individually since getDailyStepCountSamples might be missing
+    if (AppleHealthKit.getStepCount) {
+      const stepPromises = Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(startOfWeek);
+        d.setDate(d.getDate() + i);
+        const dayStart = d.toISOString();
+        const dEnd = new Date(d);
+        dEnd.setDate(dEnd.getDate() + 1);
+        const dayEnd = dEnd.toISOString();
+        
+        return new Promise(resolve => {
+          AppleHealthKit.getStepCount({
+            startDate: dayStart,
+            endDate: dayEnd,
+            includeManuallyAdded: true
+          }, (err, res) => resolve(res?.value || 0));
+        });
+      });
+
+      Promise.all(stepPromises).then(data => {
+        if (!data || !Array.isArray(data)) return;
+        setWeeklySteps(data.map(v => Math.round(v || 0)));
+        
+        // Fallback estimation if methods are missing
+        if (!AppleHealthKit.getActiveEnergyBurned) {
+            setWeeklyActiveCalories(data.map(steps => Math.round((steps || 0) * 0.045)));
+        }
+        if (!AppleHealthKit.getAppleExerciseTime) {
+            setWeeklyActiveTime(data.map(steps => Math.round((steps || 0) / 110)));
         }
       });
     }
 
-    // 1. Try Expo Pedometer (Works in Expo Go)
-    try {
-      const isAvailable = await Pedometer.isAvailableAsync();
-      if (isAvailable) {
-        const end = new Date();
-        const stepResult = await Pedometer.getStepCountAsync(startOfDay, end);
-        if (stepResult) {
-          setDailySteps(stepResult.steps);
-          // Estimate Active Calories & Time based on steps (Expo Go fallback)
-          setDailyActiveCalories(Math.round(stepResult.steps * 0.045)); // Approx 0.045 kcal per step
-          setDailyActiveTime(Math.round(stepResult.steps / 110));       // Approx 110 steps per min
-        }
-      }
-    } catch (e) {
-      // Pedometer might fail if permissions not granted yet
+    if (AppleHealthKit.getActiveEnergyBurned) {
+      AppleHealthKit.getActiveEnergyBurned(options, (err, results) => {
+        if (!err && results) setWeeklyActiveCalories(processSamples(results));
+      });
     }
-  }, []);
+
+    if (AppleHealthKit.getAppleExerciseTime) {
+      AppleHealthKit.getAppleExerciseTime(options, (err, results) => {
+        if (!err && results) setWeeklyActiveTime(processSamples(results));
+      });
+    }
+  }, [trendsDate]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     fetchHealthData();
+    if (activeTab === 'Trends') fetchTrendsData();
     setTimeout(() => {
       setRefreshing(false);
     }, 2000);
-  }, [fetchHealthData]);
+  }, [fetchHealthData, fetchTrendsData, activeTab]);
 
   useEffect(() => {
-    // Request Pedometer permissions
-    Pedometer.requestPermissionsAsync().then(response => {
-      if (response.granted) {
-        fetchHealthData();
-      }
-    }).catch(e => console.log('Pedometer permission error', e));
   }, [fetchHealthData]);
 
   useEffect(() => {
@@ -531,6 +962,7 @@ export default function App() {
           if (user.gender) setGender(user.gender);
           if (user.dob) setDob(new Date(user.dob));
           if (user.height) setHeight(user.height);
+          if (user.targetDate) setTargetDate(new Date(user.targetDate));
           if (user.currentWeight) setCurrentWeight(user.currentWeight);
           if (user.proteinGoal) setProteinGoal(user.proteinGoal);
           if (user.carbsGoal) setCarbsGoal(user.carbsGoal);
@@ -598,6 +1030,15 @@ export default function App() {
   }, [showDashboard, activeTab]);
 
   useEffect(() => {
+    Animated.timing(permissionAnim, {
+      toValue: permissionDenied ? 1 : 0,
+      duration: 400,
+      useNativeDriver: false,
+      easing: Easing.out(Easing.ease),
+    }).start();
+  }, [permissionDenied]);
+
+  useEffect(() => {
     const subscription = AppState.addEventListener('change', nextAppState => {
       if (nextAppState === 'active') {
         const now = new Date();
@@ -605,20 +1046,23 @@ export default function App() {
         if (selectedDate.toDateString() !== now.toDateString() && formatDate(selectedDate) === 'Yesterday') {
            setSelectedDate(now);
         }
-        // Also ensure trends date is correct if week changed
-        if (activeTab === 'Trends') {
-           setTrendsDate(getEndOfWeek(now));
-        }
 
         // Refresh HealthKit data when app comes to foreground
         fetchHealthData();
+        if (activeTab === 'Trends') {
+           fetchTrendsData();
+        }
       }
     });
 
     return () => {
       subscription.remove();
     };
-  }, [selectedDate, activeTab, fetchHealthData]);
+  }, [selectedDate, activeTab, fetchHealthData, fetchTrendsData]);
+
+  useEffect(() => {
+    if (activeTab === 'Trends') fetchTrendsData();
+  }, [activeTab, fetchTrendsData]);
 
   useEffect(() => {
     const quotes = [
@@ -688,14 +1132,26 @@ export default function App() {
     setTrendsDate(newDate);
   };
 
-  const formatWeekRange = (endDate) => {
-    const start = new Date(endDate);
-    start.setDate(endDate.getDate() - 6);
-    
-    if (start.getMonth() === endDate.getMonth()) {
-        return `${start.toLocaleDateString('en-US', { month: 'short' })} ${start.getDate()} - ${endDate.getDate()}`;
+  const changeExportDate = (delta) => {
+    const newDate = new Date(exportDate);
+    if (exportType === 'weekly') {
+      newDate.setDate(newDate.getDate() + (delta * 7));
+    } else if (exportType === 'monthly') {
+      newDate.setMonth(newDate.getMonth() + delta);
+    } else if (exportType === 'yearly') {
+      newDate.setFullYear(newDate.getFullYear() + delta);
     }
-    return `${start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} - ${endDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+    setExportDate(newDate);
+  };
+
+  const formatWeekRange = (date) => {
+    const d = new Date(date);
+    const day = d.getDay();
+    const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+    const startOfWeek = new Date(d.setDate(diff));
+    const endOfWeek = new Date(startOfWeek);
+    endOfWeek.setDate(startOfWeek.getDate() + 6);
+    return `${startOfWeek.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} - ${endOfWeek.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
   };
 
   const formatDate = (date) => {
@@ -713,222 +1169,6 @@ export default function App() {
 
   const isValidEmail = (email) => {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-  };
-
-  const getExportPeriodString = () => {
-    if (exportType === 'weekly') {
-      const end = new Date(exportDate);
-      const start = new Date(end);
-      start.setDate(end.getDate() - 6);
-      return `${start.toLocaleDateString()} - ${end.toLocaleDateString()}`;
-    } else if (exportType === 'monthly') {
-      return exportDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-    } else {
-      return exportDate.getFullYear().toString();
-    }
-  };
-
-  const handleExportAction = async (format) => {
-    setExportLoading(format);
-    const periodStr = getExportPeriodString();
-    const safeName = (firstName || 'User').replace(/[^a-zA-Z0-9]/g, '');
-    const fileName = `MFC_Export_${safeName}_${periodStr.replace(/[^a-zA-Z0-9]/g, '_')}`;
-    
-    // 1. Prepare Data Range
-    let startDate = new Date(exportDate);
-    let endDate = new Date(exportDate);
-    
-    if (exportType === 'weekly') {
-      endDate = new Date(exportDate);
-      startDate = new Date(endDate);
-      startDate.setDate(endDate.getDate() - 6);
-    } else if (exportType === 'monthly') {
-      startDate = new Date(exportDate.getFullYear(), exportDate.getMonth(), 1);
-      endDate = new Date(exportDate.getFullYear(), exportDate.getMonth() + 1, 0);
-    } else {
-      startDate = new Date(exportDate.getFullYear(), 0, 1);
-      endDate = new Date(exportDate.getFullYear(), 11, 31);
-    }
-
-    // 2. Aggregate Data
-    const reportData = [];
-    let currentDate = new Date(startDate);
-    const toDateKey = (d) => d.toDateString();
-
-    // Pre-sort logs for efficiency
-    const sortedWeightLogs = [...weightLogs].sort((a, b) => new Date(a.date) - new Date(b.date));
-    
-    let lastKnownWeight = sortedWeightLogs.length > 0 && new Date(sortedWeightLogs[0].date) < startDate 
-        ? sortedWeightLogs.filter(l => new Date(l.date) < startDate).pop()?.weight 
-        : parseFloat(currentWeight) || 0;
-
-    while (currentDate <= endDate) {
-      const dateKey = toDateKey(currentDate);
-      
-      // Food
-      const dayFood = foodLogs.filter(l => l.date === dateKey);
-      const cals = dayFood.reduce((s, l) => s + (l.calories || 0), 0);
-      const prot = dayFood.reduce((s, l) => s + (l.protein || 0), 0);
-      const carb = dayFood.reduce((s, l) => s + (l.carbs || 0), 0);
-      const fat = dayFood.reduce((s, l) => s + (l.fat || 0), 0);
-
-      // Water
-      const dayWater = waterLogs.filter(l => l.date === dateKey);
-      const water = dayWater.reduce((s, l) => s + (l.amount || 0), 0);
-
-      // Sleep
-      const daySleep = sleepLogs.filter(l => l.date === dateKey);
-      const sleep = daySleep.reduce((s, l) => s + (l.hours || 0), 0);
-
-      // Weight
-      const dayWeightLog = weightLogs.find(l => l.date === dateKey);
-      if (dayWeightLog) lastKnownWeight = dayWeightLog.weight;
-
-      // Steps (Simulated for history as per app limitations, real for today)
-      const steps = dateKey === toDateKey(new Date()) ? dailySteps : Math.floor(Math.random() * 5000 + 3000);
-
-      reportData.push({
-        date: dateKey,
-        shortDate: currentDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-        calories: cals,
-        protein: prot,
-        carbs: carb,
-        fat: fat,
-        water: water.toFixed(1),
-        sleep: sleep,
-        weight: lastKnownWeight,
-        steps: steps
-      });
-
-      currentDate.setDate(currentDate.getDate() + 1);
-    }
-
-    // 3. Calculate Summaries
-    const totalDays = reportData.length || 1;
-    const avgCals = Math.round(reportData.reduce((s, d) => s + d.calories, 0) / totalDays);
-    const avgSteps = Math.round(reportData.reduce((s, d) => s + d.steps, 0) / totalDays);
-    const avgSleep = (reportData.reduce((s, d) => s + d.sleep, 0) / totalDays).toFixed(1);
-    const startWeight = reportData[0]?.weight || 0;
-    const endWeight = reportData[reportData.length - 1]?.weight || 0;
-    const weightChange = (endWeight - startWeight).toFixed(1);
-
-    // BMI Calculation
-    const heightM = useMetric ? (parseInt(height) || 170) / 100 : (parseInt(height) || 67) * 0.0254;
-    const currentWeightKg = useMetric ? (parseFloat(currentWeight) || 70) : (parseFloat(currentWeight) || 154) * 0.453592;
-    const bmi = (currentWeightKg / (heightM * heightM)).toFixed(1);
-
-    try {
-      if (format === 'csv') {
-        let csvContent = `Date,Calories,Protein (g),Carbs (g),Fat (g),Water (${useMetric?'L':'oz'}),Sleep (hrs),Weight (${useMetric?'kg':'lbs'}),Steps\n`;
-        reportData.forEach(row => {
-          csvContent += `${row.date},${row.calories},${row.protein},${row.carbs},${row.fat},${row.water},${row.sleep},${row.weight},${row.steps}\n`;
-        });
-        
-        const path = `${FileSystem.documentDirectory}${fileName}.csv`;
-        await FileSystem.writeAsStringAsync(path, csvContent);
-        await Sharing.shareAsync(path, { mimeType: 'text/csv', dialogTitle: 'Export Data' });
-      } else {
-        // PDF Generation
-        const generateChartSvg = (dataKey, color) => {
-            const width = 500;
-            const height = 120;
-            const values = reportData.map(d => d[dataKey]);
-            const max = Math.max(...values, 1);
-            
-            const bars = values.map((val, i) => {
-                const barH = (val / max) * (height - 20);
-                const barW = (width / values.length) * 0.6;
-                const x = (width / values.length) * i + (width / values.length - barW) / 2;
-                const y = height - barH;
-                return `<rect x="${x}" y="${y}" width="${barW}" height="${barH}" fill="${color}" rx="2" />`;
-            }).join('');
-            
-            return `<svg width="100%" height="${height}" viewBox="0 0 ${width} ${height}">${bars}<line x1="0" y1="${height}" x2="${width}" y2="${height}" stroke="#ddd" stroke-width="1" /></svg>`;
-        };
-
-        const html = `
-          <html>
-            <head>
-              <style>
-                body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #333; padding: 40px; max-width: 800px; margin: 0 auto; }
-                .header { text-align: center; margin-bottom: 40px; border-bottom: 2px solid ${theme.primary}; padding-bottom: 20px; }
-                .logo { font-size: 40px; margin-bottom: 10px; }
-                .title { font-size: 28px; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; margin: 0; }
-                .subtitle { font-size: 14px; color: #666; margin-top: 5px; }
-                .section { margin-bottom: 30px; page-break-inside: avoid; }
-                .section-title { font-size: 18px; font-weight: bold; border-bottom: 1px solid #eee; padding-bottom: 8px; margin-bottom: 15px; color: ${theme.primary}; }
-                .grid { display: flex; flex-wrap: wrap; gap: 20px; }
-                .card { flex: 1; min-width: 120px; background: #f9f9f9; padding: 15px; border-radius: 8px; text-align: center; }
-                .card-value { font-size: 24px; font-weight: bold; color: #333; }
-                .card-label { font-size: 12px; color: #666; text-transform: uppercase; margin-top: 5px; }
-                table { width: 100%; border-collapse: collapse; font-size: 12px; }
-                th { text-align: left; padding: 8px; background: #f0f0f0; border-bottom: 2px solid #ddd; }
-                td { padding: 8px; border-bottom: 1px solid #eee; }
-                tr:nth-child(even) { background-color: #fcfcfc; }
-                .chart-container { margin-bottom: 20px; }
-                .chart-title { font-size: 14px; font-weight: bold; margin-bottom: 5px; }
-                .footer { margin-top: 50px; text-align: center; font-size: 10px; color: #999; border-top: 1px solid #eee; padding-top: 10px; }
-              </style>
-            </head>
-            <body>
-              <div class="header">
-                <div class="logo">⚡</div>
-                <h1 class="title">My Fitness Companion</h1>
-                <div class="subtitle">Personal Health Report • ${periodStr}</div>
-              </div>
-
-              <div class="section">
-                <div class="section-title">User Profile</div>
-                <div class="grid">
-                    <div class="card"><div class="card-value">${firstName} ${lastName}</div><div class="card-label">Name</div></div>
-                    <div class="card"><div class="card-value">${currentWeight} <span style="font-size:14px">${useMetric?'kg':'lbs'}</span></div><div class="card-label">Weight</div></div>
-                    <div class="card"><div class="card-value">${height} <span style="font-size:14px">${useMetric?'cm':'in'}</span></div><div class="card-label">Height</div></div>
-                    <div class="card"><div class="card-value">${bmi}</div><div class="card-label">BMI</div></div>
-                </div>
-              </div>
-
-              <div class="section">
-                <div class="section-title">Period Summary</div>
-                <div class="grid">
-                    <div class="card"><div class="card-value">${avgCals}</div><div class="card-label">Avg Calories</div></div>
-                    <div class="card"><div class="card-value">${avgSteps}</div><div class="card-label">Avg Steps</div></div>
-                    <div class="card"><div class="card-value">${avgSleep}h</div><div class="card-label">Avg Sleep</div></div>
-                    <div class="card"><div class="card-value">${weightChange > 0 ? '+' : ''}${weightChange}</div><div class="card-label">Weight Change</div></div>
-                </div>
-              </div>
-
-              <div class="section">
-                <div class="section-title">Activity & Health Trends</div>
-                <div class="chart-container"><div class="chart-title">Calories Consumed</div>${generateChartSvg('calories', '#FF3B30')}</div>
-                <div class="chart-container"><div class="chart-title">Steps</div>${generateChartSvg('steps', '#AF52DE')}</div>
-                <div class="chart-container"><div class="chart-title">Sleep Duration</div>${generateChartSvg('sleep', '#5AC8FA')}</div>
-              </div>
-
-              <div class="section">
-                <div class="section-title">Daily Breakdown</div>
-                <table>
-                    <thead><tr><th>Date</th><th>Calories</th><th>Macros (P/C/F)</th><th>Steps</th><th>Sleep</th><th>Water</th><th>Weight</th></tr></thead>
-                    <tbody>
-                        ${reportData.map(row => `<tr><td>${row.shortDate}</td><td>${row.calories}</td><td>${row.protein}/${row.carbs}/${row.fat}</td><td>${row.steps}</td><td>${row.sleep}h</td><td>${row.water}${useMetric?'L':'oz'}</td><td>${row.weight}</td></tr>`).join('')}
-                    </tbody>
-                </table>
-              </div>
-
-              <div class="footer">Generated by My Fitness Companion on ${new Date().toLocaleDateString()} ${new Date().toLocaleTimeString()}</div>
-            </body>
-          </html>
-        `;
-        
-        const { uri } = await Print.printToFileAsync({ html });
-        await Sharing.shareAsync(uri, { UTI: '.pdf', mimeType: 'application/pdf' });
-      }
-      setShowExportModal(false);
-    } catch (error) {
-      console.error(error);
-      Alert.alert('Export Error', 'Could not generate export file.');
-    } finally {
-      setExportLoading(null);
-    }
   };
 
   const handleBack = () => {
@@ -1014,18 +1254,32 @@ export default function App() {
     setFoodLogs(updatedLogs);
     AsyncStorage.setItem('foodLogs', JSON.stringify(updatedLogs));
     setModalVisible(false);
+    Vibration.vibrate(50);
   };
 
   const deleteFoodLog = async (logId) => {
     const updatedLogs = foodLogs.filter(log => log.id !== logId);
     setFoodLogs(updatedLogs);
     await AsyncStorage.setItem('foodLogs', JSON.stringify(updatedLogs));
+    Vibration.vibrate(50);
+  };
+
+  const confirmDeleteFoodLog = (logId) => {
+    Alert.alert(
+      "Delete Item",
+      "Are you sure you want to delete this item?",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Delete", style: "destructive", onPress: () => deleteFoodLog(logId) }
+      ]
+    );
   };
 
   const deleteWaterLog = async (logId) => {
     const updatedLogs = waterLogs.filter(log => log.id !== logId);
     setWaterLogs(updatedLogs);
     await AsyncStorage.setItem('waterLogs', JSON.stringify(updatedLogs));
+    Vibration.vibrate(50);
   };
 
   const deleteWeightLog = async (logId) => {
@@ -1043,6 +1297,7 @@ export default function App() {
             await AsyncStorage.setItem('userProfile', JSON.stringify(user));
         } catch (e) {}
     }
+    Vibration.vibrate(50);
   };
 
   const confirmDeleteWeightLog = (logId) => {
@@ -1060,6 +1315,7 @@ export default function App() {
     const updatedLogs = sleepLogs.filter(log => log.id !== logId);
     setSleepLogs(updatedLogs);
     await AsyncStorage.setItem('sleepLogs', JSON.stringify(updatedLogs));
+    Vibration.vibrate(50);
   };
 
   const saveCustomFood = () => {
@@ -1084,6 +1340,7 @@ export default function App() {
     setCarbs(customCarbs);
     setFat(customFat);
     setIsAddingCustom(false);
+    Vibration.vibrate(50);
   };
 
   const getMealLogs = (mealName) => {
@@ -1094,17 +1351,6 @@ export default function App() {
 
   const getMealCalories = (mealName) => {
     return getMealLogs(mealName).reduce((sum, item) => sum + item.calories, 0);
-  };
-
-  const getMealMacros = (mealName) => {
-    const logs = getMealLogs(mealName);
-    return logs.reduce((acc, log) => {
-      acc.calories += log.calories || 0;
-      acc.protein += log.protein || 0;
-      acc.carbs += log.carbs || 0;
-      acc.fat += log.fat || 0;
-      return acc;
-    }, { calories: 0, protein: 0, carbs: 0, fat: 0 });
   };
 
   const getDayTotals = () => {
@@ -1266,31 +1512,46 @@ export default function App() {
     await AsyncStorage.setItem('waterLogs', JSON.stringify(updatedLogs));
     setTempWater('');
     setShowWaterModal(false);
+    Vibration.vibrate(50);
   };
 
-  const saveWeightLog = async () => {
+  const saveWeightLog = () => {
     if (!tempWeight) return;
-    const weightVal = parseFloat(tempWeight) || 0;
-    const newLog = {
-      id: Date.now().toString(),
-      date: selectedDate.toDateString(),
-      weight: weightVal,
-    };
-    const updatedLogs = [...weightLogs, newLog];
-    setWeightLogs(updatedLogs);
-    await AsyncStorage.setItem('weightLogs', JSON.stringify(updatedLogs));
-    
-    setCurrentWeight(weightVal.toString());
-    // Also update current weight in profile
-    try {
-      const savedUser = await AsyncStorage.getItem('userProfile');
-      const user = savedUser ? JSON.parse(savedUser) : {};
-      user.currentWeight = weightVal.toString();
-      await AsyncStorage.setItem('userProfile', JSON.stringify(user));
-    } catch (e) {}
 
-    setTempWeight('');
-    setShowWeightModal(false);
+    Alert.alert(
+      "Save Weight",
+      `Are you sure you want to save ${tempWeight} ${useMetric ? 'kg' : 'lbs'}?`,
+      [
+        { text: "Cancel", style: "cancel" },
+        { 
+          text: "Save", 
+          onPress: async () => {
+            const weightVal = parseFloat(tempWeight) || 0;
+            const newLog = {
+              id: Date.now().toString(),
+              date: selectedDate.toDateString(),
+              weight: weightVal,
+            };
+            const updatedLogs = [newLog, ...weightLogs];
+            setWeightLogs(updatedLogs);
+            await AsyncStorage.setItem('weightLogs', JSON.stringify(updatedLogs));
+            
+            setCurrentWeight(weightVal.toString());
+            // Also update current weight in profile
+            try {
+              const savedUser = await AsyncStorage.getItem('userProfile');
+              const user = savedUser ? JSON.parse(savedUser) : {};
+              user.currentWeight = weightVal.toString();
+              await AsyncStorage.setItem('userProfile', JSON.stringify(user));
+            } catch (e) {}
+
+            setTempWeight('');
+            setShowWeightModal(false);
+            Vibration.vibrate(50);
+          }
+        }
+      ]
+    );
   };
 
   const saveSleepLog = async () => {
@@ -1305,6 +1566,7 @@ export default function App() {
     await AsyncStorage.setItem('sleepLogs', JSON.stringify(updatedLogs));
     setTempSleep('');
     setShowSleepModal(false);
+    Vibration.vibrate(50);
   };
 
   const handleGoalChange = async (val) => {
@@ -1324,6 +1586,317 @@ export default function App() {
         user[key] = val;
         await AsyncStorage.setItem('userProfile', JSON.stringify(user));
       } catch (e) { console.log('Error saving goal:', e); }
+    }
+  };
+
+  const getWeeklyLogData = (logs, key) => {
+    const now = new Date(trendsDate);
+    const day = now.getDay();
+    const diff = now.getDate() - day + (day === 0 ? -6 : 1);
+    const startOfWeek = new Date(now.setDate(diff));
+    startOfWeek.setHours(0, 0, 0, 0);
+
+    const data = new Array(7).fill(0);
+    
+    (logs || []).forEach(log => {
+      const logDate = new Date(log.date);
+      // Check if log is within the current week
+      if (logDate >= startOfWeek) {
+        const timeDiff = logDate.getTime() - startOfWeek.getTime();
+        const dayIndex = Math.floor(timeDiff / (1000 * 3600 * 24));
+        
+        if (dayIndex >= 0 && dayIndex < 7) {
+           // For food logs, we sum up. For sleep, we sum up.
+           data[dayIndex] += (log[key] || 0);
+        }
+      }
+    });
+    return data.map(v => Math.round(v));
+  };
+
+  const getWeightTrendData = () => {
+    if (weightLogs.length === 0) return [];
+    // Sort by date descending (newest first)
+    const sorted = [...weightLogs].sort((a, b) => new Date(b.date) - new Date(a.date));
+    // Take last 7
+    const last7 = sorted.slice(0, 7);
+    // Reverse to chronological order (oldest to newest) for chart
+    return last7.reverse();
+  };
+
+  const exportData = async () => {
+    try {
+      let startDate, endDate;
+      const d = new Date(exportDate);
+      
+      if (exportType === 'weekly') {
+        const day = d.getDay();
+        const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+        startDate = new Date(d);
+        startDate.setDate(diff);
+        startDate.setHours(0,0,0,0);
+        endDate = new Date(startDate);
+        endDate.setDate(startDate.getDate() + 6);
+      } else if (exportType === 'monthly') {
+        startDate = new Date(d.getFullYear(), d.getMonth(), 1);
+        endDate = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+      } else {
+        startDate = new Date(d.getFullYear(), 0, 1);
+        endDate = new Date(d.getFullYear(), 11, 31);
+      }
+      
+      const loopEndDate = new Date(endDate);
+      loopEndDate.setHours(23,59,59,999);
+
+      const dataRows = [];
+      let currentDate = new Date(startDate);
+      
+      while (currentDate <= loopEndDate) {
+        const dateKey = currentDate.toDateString();
+        
+        const dayFood = foodLogs.filter(l => l.date === dateKey);
+        const cals = dayFood.reduce((a, b) => a + (b.calories || 0), 0);
+        const protein = dayFood.reduce((a, b) => a + (b.protein || 0), 0);
+        const carbs = dayFood.reduce((a, b) => a + (b.carbs || 0), 0);
+        const fat = dayFood.reduce((a, b) => a + (b.fat || 0), 0);
+        
+        const water = waterLogs.filter(l => l.date === dateKey).reduce((a, b) => a + (b.amount || 0), 0);
+        const sleep = sleepLogs.filter(l => l.date === dateKey).reduce((a, b) => a + (b.hours || 0), 0);
+        
+        const dayWeight = weightLogs.filter(l => l.date === dateKey);
+        const weight = dayWeight.length > 0 ? dayWeight[dayWeight.length - 1].weight : '';
+
+        dataRows.push({
+          date: currentDate.toLocaleDateString(),
+          calories: cals,
+          protein,
+          carbs,
+          fat,
+          water: water.toFixed(1),
+          sleep: sleep.toFixed(1),
+          weight
+        });
+
+        currentDate.setDate(currentDate.getDate() + 1);
+      }
+
+      if (exportFormat === 'csv') {
+        const headerInfo = `My Fitness Companion Report\nUser: ${firstName} ${lastName}\nPeriod: ${startDate.toLocaleDateString()} - ${endDate.toLocaleDateString()}\nGenerated: ${new Date().toLocaleString()}\n\n`;
+        const header = `Date,Calories (kcal),Protein (g),Carbs (g),Fat (g),Water (${useMetric ? 'L' : 'oz'}),Sleep (hrs),Weight (${useMetric ? 'kg' : 'lbs'})\n`;
+        const csv = headerInfo + header + dataRows.map(r => 
+          `${r.date},${r.calories},${r.protein},${r.carbs},${r.fat},${r.water},${r.sleep},${r.weight}`
+        ).join('\n');
+
+        const fileUri = FileSystem.documentDirectory + `fitness_report_${exportType}_${Date.now()}.csv`;
+        await FileSystem.writeAsStringAsync(fileUri, csv);
+        await Sharing.shareAsync(fileUri);
+      } else {
+        const chartData = {
+            labels: dataRows.map(r => r.date),
+            calories: dataRows.map(r => r.calories),
+            protein: dataRows.map(r => r.protein),
+            carbs: dataRows.map(r => r.carbs),
+            fat: dataRows.map(r => r.fat),
+            water: dataRows.map(r => parseFloat(r.water)),
+            sleep: dataRows.map(r => parseFloat(r.sleep)),
+            weight: dataRows.map(r => r.weight === '' ? null : parseFloat(r.weight))
+        };
+
+        const html = `
+          <!DOCTYPE html>
+          <html>
+            <head>
+              <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no" />
+              <title>Fitness Report</title>
+              <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+              <style>
+                body { font-family: -apple-system, Helvetica, Arial, sans-serif; padding: 40px; color: #333; max-width: 800px; margin: 0 auto; }
+                .header { text-align: center; margin-bottom: 40px; border-bottom: 2px solid #eee; padding-bottom: 20px; }
+                .logo-container { display: flex; align-items: center; justify-content: center; margin-bottom: 10px; }
+                .logo-icon { width: 40px; height: 40px; margin-right: 10px; }
+                .logo-text { font-size: 32px; font-weight: 900; color: #007AFF; font-style: italic; letter-spacing: -1px; }
+                .subtitle { font-size: 14px; color: #666; letter-spacing: 2px; text-transform: uppercase; font-weight: 600; }
+                .meta { margin-top: 20px; font-size: 14px; color: #444; background: #f8f9fa; padding: 15px; border-radius: 8px; display: inline-block; }
+                .chart-section { margin-bottom: 50px; page-break-inside: avoid; border: 1px solid #eee; border-radius: 12px; padding: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+                .chart-container { position: relative; height: 300px; width: 100%; margin-bottom: 20px; }
+                h2 { font-size: 18px; border-left: 4px solid #007AFF; padding-left: 10px; margin-bottom: 20px; color: #222; font-weight: 700; }
+                table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 20px; }
+                th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+                th { background-color: #f1f3f5; font-weight: bold; color: #444; text-transform: uppercase; font-size: 10px; }
+                tr:nth-child(even) { background-color: #f9f9f9; }
+                .footer { margin-top: 50px; text-align: center; font-size: 10px; color: #999; border-top: 1px solid #eee; padding-top: 20px; }
+              </style>
+            </head>
+            <body>
+              <div class="header">
+                <div class="logo-container">
+                    <svg class="logo-icon" viewBox="0 0 24 24" fill="#007AFF"><path d="M11 15H6L13 1V9H18L11 23V15Z" /></svg>
+                    <div class="logo-text">MY FITNESS COMPANION</div>
+                </div>
+                <div class="subtitle">Personal Health Report</div>
+                <div class="meta">
+                  <strong>User:</strong> ${firstName} ${lastName} &nbsp;|&nbsp;
+                  <strong>Period:</strong> ${startDate.toLocaleDateString()} - ${endDate.toLocaleDateString()} &nbsp;|&nbsp;
+                  <strong>Generated:</strong> ${new Date().toLocaleDateString()}
+                </div>
+              </div>
+
+              <div class="chart-section">
+                <h2>Calories & Macros</h2>
+                <div class="chart-container">
+                  <canvas id="macroChart"></canvas>
+                </div>
+                <p style="text-align: center; font-size: 12px; color: #666;">Daily breakdown of calorie intake and macronutrient distribution.</p>
+              </div>
+
+              <div class="chart-section">
+                <h2>Hydration & Sleep Trends</h2>
+                <div class="chart-container">
+                  <canvas id="healthChart"></canvas>
+                </div>
+              </div>
+
+              <div class="chart-section">
+                <h2>Weight History</h2>
+                <div class="chart-container">
+                  <canvas id="weightChart"></canvas>
+                </div>
+              </div>
+
+              <div class="chart-section">
+                <h2>Detailed Logs</h2>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Calories</th>
+                      <th>Protein (g)</th>
+                      <th>Carbs (g)</th>
+                      <th>Fat (g)</th>
+                      <th>Water (${useMetric ? 'L' : 'oz'})</th>
+                      <th>Sleep (hrs)</th>
+                      <th>Weight (${useMetric ? 'kg' : 'lbs'})</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${dataRows.map(r => `
+                      <tr>
+                        <td>${r.date}</td>
+                        <td>${r.calories}</td>
+                        <td>${r.protein}</td>
+                        <td>${r.carbs}</td>
+                        <td>${r.fat}</td>
+                        <td>${r.water}</td>
+                        <td>${r.sleep}</td>
+                        <td>${r.weight}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+              
+              <div class="footer">
+                Generated by My Fitness Companion App
+              </div>
+
+              <script>
+                const data = ${JSON.stringify(chartData)};
+                
+                Chart.defaults.font.family = '-apple-system, Helvetica, Arial, sans-serif';
+                Chart.defaults.color = '#666';
+
+                // Macros Chart
+                new Chart(document.getElementById('macroChart'), {
+                  type: 'line',
+                  data: {
+                    labels: data.labels,
+                    datasets: [
+                      { label: 'Calories', data: data.calories, borderColor: '#FF3B30', backgroundColor: 'rgba(255, 59, 48, 0.1)', yAxisID: 'y', tension: 0.3, fill: true, pointRadius: 3 },
+                      { label: 'Protein', data: data.protein, borderColor: '#FF9500', borderDash: [5, 5], yAxisID: 'y1', tension: 0.3, pointRadius: 0 },
+                      { label: 'Carbs', data: data.carbs, borderColor: '#34C759', borderDash: [5, 5], yAxisID: 'y1', tension: 0.3, pointRadius: 0 },
+                      { label: 'Fat', data: data.fat, borderColor: '#AF52DE', borderDash: [5, 5], yAxisID: 'y1', tension: 0.3, pointRadius: 0 }
+                    ]
+                  },
+                  options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'top' }
+                    },
+                    scales: {
+                      y: { type: 'linear', display: true, position: 'left', title: { display: true, text: 'Calories' }, grid: { color: '#f0f0f0' } },
+                      y1: { type: 'linear', display: true, position: 'right', title: { display: true, text: 'Grams' }, grid: { drawOnChartArea: false } }
+                    }
+                  }
+                });
+
+                // Health Chart
+                new Chart(document.getElementById('healthChart'), {
+                  type: 'bar',
+                  data: {
+                    labels: data.labels,
+                    datasets: [
+                      { label: 'Water (${useMetric ? 'L' : 'oz'})', data: data.water, backgroundColor: 'rgba(90, 200, 250, 0.7)', yAxisID: 'y', borderRadius: 4 },
+                      { label: 'Sleep (hrs)', data: data.sleep, type: 'line', borderColor: '#5856D6', borderWidth: 3, yAxisID: 'y1', tension: 0.4, pointBackgroundColor: '#fff', pointBorderColor: '#5856D6', pointRadius: 4 }
+                    ]
+                  },
+                  options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top' }
+                    },
+                    scales: {
+                      y: { type: 'linear', display: true, position: 'left', title: { display: true, text: 'Water' }, grid: { color: '#f0f0f0' } },
+                      y1: { type: 'linear', display: true, position: 'right', title: { display: true, text: 'Sleep Hours' }, grid: { drawOnChartArea: false } }
+                    }
+                  }
+                });
+
+                // Weight Chart
+                new Chart(document.getElementById('weightChart'), {
+                  type: 'line',
+                  data: {
+                    labels: data.labels,
+                    datasets: [
+                      { 
+                        label: 'Weight (${useMetric ? 'kg' : 'lbs'})', 
+                        data: data.weight, 
+                        borderColor: '#007AFF', 
+                        backgroundColor: 'rgba(0, 122, 255, 0.1)', 
+                        borderWidth: 3, 
+                        pointRadius: 5,
+                        pointBackgroundColor: '#fff',
+                        pointBorderColor: '#007AFF',
+                        pointBorderWidth: 2,
+                        fill: true,
+                        tension: 0.3,
+                        spanGaps: true
+                      }
+                    ]
+                  },
+                  options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                      legend: { display: true }
+                    },
+                    scales: {
+                        y: { grid: { color: '#f0f0f0' } }
+                    }
+                  }
+                });
+              </script>
+            </body>
+          </html>
+        `;
+        const { uri } = await Print.printToFileAsync({ html });
+        await Sharing.shareAsync(uri);
+      }
+      setShowShareModal(false);
+    } catch (e) {
+      Alert.alert('Export Error', e.message);
     }
   };
 
@@ -1387,28 +1960,23 @@ export default function App() {
     const sortedLogsDesc = [...weightLogs].sort((a, b) => new Date(b.date) - new Date(a.date));
     const previousWeight = sortedLogsDesc.length > 1 ? sortedLogsDesc[1].weight : parseFloat(startWeight);
     const weightTrend = currW - previousWeight;
-    const trendColor = weightTrend > 0 ? theme.accent : (weightTrend < 0 ? theme.secondary : theme.subtext);
+    
+    const distPrev = Math.abs(previousWeight - goalW);
+    const distCurr = Math.abs(currW - goalW);
+    
+    // Countdown Logic
+    let countdownMsg = "";
+    if (targetDate) {
+        const daysLeft = Math.ceil((new Date(targetDate) - new Date()) / (1000 * 60 * 60 * 24));
+        countdownMsg = daysLeft > 0 ? `${daysLeft} days left` : (daysLeft === 0 ? "Today is the day!" : "Target date passed");
+    }
+
+    let trendColor = theme.subtext;
+    if (Math.abs(weightTrend) > 0) {
+      trendColor = distCurr < distPrev ? theme.secondary : theme.accent;
+    }
+
     const trendIcon = weightTrend > 0 ? "arrow-up" : "arrow-down";
-
-    const getTrendData = (logs, key, isSnapshot = false) => {
-      return Array.from({ length: 7 }, (_, i) => {
-        const d = new Date(trendsDate);
-        d.setDate(d.getDate() - (6 - i));
-        const dateStr = d.toDateString();
-
-        if (isSnapshot) {
-          // For weight: find the last log on or before this date
-          const sortedLogs = [...logs].sort((a, b) => new Date(b.date) - new Date(a.date));
-          const log = sortedLogs.find(l => new Date(l.date) <= d);
-          return log ? log[key] : (parseFloat(currentWeight) || 0);
-        } else {
-          // For sums (calories, water, etc)
-          return logs
-            .filter(l => l.date === dateStr)
-            .reduce((sum, l) => sum + (l[key] || 0), 0);
-        }
-      });
-    };
 
     return (
       <SafeAreaProvider>
@@ -1420,7 +1988,7 @@ export default function App() {
           <View style={[
             styles.header, 
             (activeTab === 'Log' || activeTab === 'Trends') && styles.logHeader,
-            (activeTab === 'Log' || activeTab === 'Trends') && { flexDirection: 'column', height: 'auto', paddingBottom: 15, paddingTop: 0 }
+            (activeTab === 'Log' || activeTab === 'Trends') && { flexDirection: 'column', height: 'auto', paddingBottom: 5, paddingTop: 0 }
           ]}>
             {activeTab === 'Log' ? (
               <>
@@ -1430,7 +1998,7 @@ export default function App() {
                   
                   <View style={styles.datePill}>
                     <TouchableOpacity onPress={() => changeDate(-1)}>
-                      <MaterialCommunityIcons name="chevron-left" size={20} color={theme.primary} />
+                      <MaterialCommunityIcons name="chevron-left" size={24} color={theme.primary} />
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => {
                       setPickerDate(new Date(selectedDate));
@@ -1438,7 +2006,7 @@ export default function App() {
                       setShowCalendar(true);
                     }}><Text style={styles.dateText}>{formatDate(selectedDate)}</Text></TouchableOpacity>
                     <TouchableOpacity onPress={() => changeDate(1)}>
-                      <MaterialCommunityIcons name="chevron-right" size={20} color={theme.primary} />
+                      <MaterialCommunityIcons name="chevron-right" size={24} color={theme.primary} />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -1473,42 +2041,23 @@ export default function App() {
                 </View>
               </>
             ) : activeTab === 'Trends' ? (
-              <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', width: '100%', marginBottom: 5, position: 'relative' }}>
-                <Text style={[styles.logCardTitle, { fontSize: 24, position: 'absolute', left: -10 }]}>Trends</Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', width: '100%', marginBottom: 5 }}>
+                <Text style={[styles.logCardTitle, { fontSize: 24 }]}>Trends</Text>
                 
-                <View style={styles.datePill}>
+                <View style={[styles.datePill, { paddingVertical: 0, paddingHorizontal: 4 }]}>
                   <TouchableOpacity onPress={() => changeWeek(-1)}>
-                    <MaterialCommunityIcons name="chevron-left" size={20} color={theme.primary} />
+                    <MaterialCommunityIcons name="chevron-left" size={24} color={theme.primary} />
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => setTrendsDate(getEndOfWeek(new Date()))}>
+                  <TouchableOpacity onPress={() => setTrendsDate(new Date())}>
                     <Text style={styles.dateText}>{formatWeekRange(trendsDate)}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity onPress={() => changeWeek(1)}>
-                    <MaterialCommunityIcons name="chevron-right" size={20} color={theme.primary} />
+                    <MaterialCommunityIcons name="chevron-right" size={24} color={theme.primary} />
                   </TouchableOpacity>
                 </View>
-
-                <AnimatedTouchableOpacity 
-                  style={{ 
-                      width: 36, 
-                      height: 36, 
-                      borderRadius: 18,
-                      backgroundColor: theme.surface,
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                      transform: [{ scale: scaleAnim }],
-                      position: 'absolute',
-                      right: 0,
-                    }}
-                  onPress={() => {
-                    setExportStep('type');
-                    setExportType('weekly');
-                    setExportDate(new Date());
-                    setShowExportModal(true);
-                  }}
-                >
-                  <Ionicons name="share-outline" size={20} color={theme.primary} />
-                </AnimatedTouchableOpacity>
+                <TouchableOpacity onPress={() => setShowShareModal(true)} style={{ padding: 5 }}>
+                  <Ionicons name="share-outline" size={24} color={theme.primary} />
+                </TouchableOpacity>
               </View>
             ) : (
               <>
@@ -1545,7 +2094,7 @@ export default function App() {
                         alignItems: 'center',
                       }}
                     >
-                        <Ionicons name="settings-outline" size={20} color={theme.primary} />
+                        <Ionicons name="settings-outline" size={24} color={theme.primary} />
                     </AnimatedTouchableOpacity>
                     <Text style={{ color: theme.text, fontSize: 14, fontWeight: 'bold' }}>
                       {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase()}
@@ -1572,6 +2121,51 @@ export default function App() {
                   />
                 }
               >
+                <Animated.View style={{
+                  opacity: permissionAnim,
+                  maxHeight: permissionAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0, 100]
+                  }),
+                  marginBottom: permissionAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0, 16]
+                  }),
+                  transform: [{
+                    translateY: permissionAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [-20, 0]
+                    })
+                  }],
+                  overflow: 'hidden'
+                }}>
+                  <TouchableOpacity 
+                    style={{ 
+                      backgroundColor: theme.surface, 
+                      padding: 16, 
+                      borderRadius: 16, 
+                      flexDirection: 'row', 
+                      alignItems: 'center',
+                      shadowColor: theme.cardShadow,
+                      shadowOffset: { width: 0, height: 2 },
+                      shadowOpacity: theme.shadowOpacity,
+                      shadowRadius: 8,
+                      elevation: 4,
+                      borderWidth: 1, 
+                      borderColor: theme.border
+                    }}
+                    onPress={() => Linking.openSettings()}
+                  >
+                    <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: '#FF3B30', justifyContent: 'center', alignItems: 'center', marginRight: 12 }}>
+                      <Ionicons name="alert" size={24} color="#FFF" />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: theme.text, fontWeight: '600', fontSize: 16, marginBottom: 2 }}>Health Access Disabled</Text>
+                      <Text style={{ color: theme.subtext, fontSize: 13 }}>Tap to enable in Settings</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={20} color={theme.subtext} style={{ opacity: 0.5 }} />
+                  </TouchableOpacity>
+                </Animated.View>
                 
                 {/* CALORIES CARD */}
                 <LinearGradient colors={theme.gradientColors} style={styles.homeCard}>
@@ -1592,7 +2186,7 @@ export default function App() {
                         }}
                         onPress={() => setShowWaterModal(true)}
                       >
-                        <Ionicons name="water-outline" size={20} color={theme.primary} />
+                        <Ionicons name="water-outline" size={24} color={theme.primary} />
                       </AnimatedTouchableOpacity>
                     </View>
                     <View style={{ height: 3, backgroundColor: theme.underlineColor, borderRadius: 1.5, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.3, shadowRadius: 1, elevation: 2 }} />
@@ -1659,7 +2253,7 @@ export default function App() {
                         }}
                         onPress={() => setShowSleepModal(true)}
                       >
-                        <Ionicons name="bed" size={20} color="#5856D6" />
+                        <Ionicons name="bed" size={24} color="#5856D6" />
                       </AnimatedTouchableOpacity>
                     </View>
                     <View style={{ height: 3, backgroundColor: theme.underlineColor, borderRadius: 1.5, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.3, shadowRadius: 1, elevation: 2 }} />
@@ -1793,7 +2387,7 @@ export default function App() {
                         }}
                         onPress={() => setShowWeightModal(true)}
                       >
-                        <Ionicons name="speedometer" size={20} color={theme.text} />
+                        <Ionicons name="speedometer" size={24} color={theme.text} />
                       </AnimatedTouchableOpacity>
                     </View>
                     <View style={{ height: 3, backgroundColor: theme.underlineColor, borderRadius: 1.5, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.3, shadowRadius: 1, elevation: 2 }} />
@@ -1838,7 +2432,7 @@ export default function App() {
 
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 }}>
                     <Text style={[styles.subtext, { fontSize: 14, flex: 1 }]}>{weightMsg}</Text>
-                    <WalkingMan color={theme.text} />
+                    {countdownMsg ? <Text style={{ color: theme.primary, fontSize: 12, fontWeight: '600', marginLeft: 8 }}>{countdownMsg}</Text> : null}
                   </View>
                 </LinearGradient>
 
@@ -1863,24 +2457,69 @@ export default function App() {
                   { name: 'Dinner', icon: 'moon', color: theme.accent },
                   { name: 'Snack', icon: 'cafe', color: '#8B5CF6' },
                 ].map((meal, index) => {
-                  const mealMacros = getMealMacros(meal.name);
-                  
+                  const logs = getMealLogs(meal.name);
+                  const cals = logs.reduce((acc, item) => acc + (item.calories || 0), 0);
+                  const pro = logs.reduce((acc, item) => acc + (item.protein || 0), 0);
+                  const carb = logs.reduce((acc, item) => acc + (item.carbs || 0), 0);
+                  const fat = logs.reduce((acc, item) => acc + (item.fat || 0), 0);
+
                   return (
-                    <LogCardItem 
-                      key={meal.name}
-                      meal={meal}
-                      theme={theme}
-                      styles={styles}
-                      mealMacros={mealMacros}
-                      onViewLog={() => {
-                        setViewLogMeal(meal.name);
-                        setViewLogModalVisible(true);
-                      }}
-                      onAddFood={() => openFoodModal(meal.name)}
-                      index={index}
-                    />
-                  );
-                })}
+                  <LinearGradient
+                    key={index}
+                    colors={theme.gradientColors}
+                    style={[styles.homeCard, { paddingHorizontal: 16, paddingBottom: 16, paddingTop: 8 }]}
+                  >
+                    <View style={{ marginBottom: 10 }}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                          <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: theme.surfaceHighlight, justifyContent: 'center', alignItems: 'center', marginRight: 10 }}>
+                              <Ionicons name={meal.icon} size={18} color={meal.color} />
+                          </View>
+                          <Text style={[styles.cardTitle, { marginBottom: 0 }]}>{meal.name}</Text>
+                        </View>
+                        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                          <TouchableOpacity 
+                            onPress={() => {
+                              setViewLogMeal(meal.name);
+                              setViewLogModalVisible(true);
+                            }}
+                            style={{ marginRight: 10 }}
+                          >
+                            <Ionicons name="list" size={24} color={theme.text} />
+                          </TouchableOpacity>
+                          <TouchableOpacity onPress={() => openFoodModal(meal.name)}>
+                            <Ionicons name="add-circle" size={24} color={theme.primary} />
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                      <View style={{ height: 3, backgroundColor: theme.underlineColor, borderRadius: 1.5, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.3, shadowRadius: 1, elevation: 2 }} />
+                    </View>
+
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 5 }}>
+                        <View>
+                            <Text style={{ fontSize: 10, color: theme.subtext, fontWeight: '700', textTransform: 'uppercase' }}>Calories</Text>
+                            <Text style={{ fontSize: 18, color: theme.text, fontWeight: '800' }}>{cals}</Text>
+                        </View>
+
+                        <View style={{ flexDirection: 'row', backgroundColor: theme.surfaceHighlight, borderRadius: 12, paddingVertical: 6, paddingHorizontal: 10, alignItems: 'center' }}>
+                            <View style={{ alignItems: 'center', marginRight: 10 }}>
+                                <Text style={{ fontSize: 9, color: '#FF3B30', fontWeight: '800' }}>PRO</Text>
+                                <Text style={{ fontSize: 12, color: theme.text, fontWeight: '700' }}>{pro}</Text>
+                            </View>
+                            <View style={{ width: 1, height: 20, backgroundColor: theme.border, marginRight: 10 }} />
+                            <View style={{ alignItems: 'center', marginRight: 10 }}>
+                                <Text style={{ fontSize: 9, color: '#34C759', fontWeight: '800' }}>CARB</Text>
+                                <Text style={{ fontSize: 12, color: theme.text, fontWeight: '700' }}>{carb}</Text>
+                            </View>
+                            <View style={{ width: 1, height: 20, backgroundColor: theme.border, marginRight: 10 }} />
+                            <View style={{ alignItems: 'center' }}>
+                                <Text style={{ fontSize: 9, color: '#FF9500', fontWeight: '800' }}>FAT</Text>
+                                <Text style={{ fontSize: 12, color: theme.text, fontWeight: '700' }}>{fat}</Text>
+                            </View>
+                        </View>
+                    </View>
+                  </LinearGradient>
+                )})}
               </ScrollView>
             )}
             {activeTab === 'Trends' && (
@@ -1896,40 +2535,12 @@ export default function App() {
                   />
                 }
               >
-                {[
-                  { id: 'calories', title: 'Calories Consumed', data: getTrendData(foodLogs, 'calories'), target: parseInt(consumeCalories) || 2000, unit: 'kcal', color: '#FF3B30', type: 'bar' },
-                  { id: 'steps', title: 'Steps', data: [5000, 7500, 11000, 6000, 8500, 12000, 9000], target: parseInt(stepGoal) || 10000, unit: 'steps', color: '#AF52DE', type: 'bar' },
-                  { id: 'activeCalories', title: 'Active Calories', data: [300, 450, 600, 350, 500, 700, 550], target: parseInt(activeCalories) || 500, unit: 'kcal', color: '#FF9500', type: 'bar' },
-                  { id: 'activeTime', title: 'Active Time', data: [30, 45, 60, 35, 50, 80, 55], target: parseInt(activeTimeGoal) || 60, unit: 'min', color: '#5856D6', type: 'bar' },
-                  { id: 'sleep', title: 'Sleep', data: getTrendData(sleepLogs, 'hours'), target: parseFloat(sleepTarget) || 8, unit: 'hrs', color: '#5AC8FA', type: 'bar' },
-                  { id: 'water', title: 'Water Intake', data: getTrendData(waterLogs, 'amount'), target: parseFloat(waterGoal) || (useMetric ? 2.0 : 64), unit: useMetric ? 'L' : 'oz', color: '#34C759', type: 'bar' },
-                  { id: 'weight', title: 'Body Weight', data: getTrendData(weightLogs, 'weight', true), target: parseFloat(goalWeight) || (useMetric ? 70 : 154), unit: useMetric ? 'kg' : 'lbs', color: theme.text, type: 'line' },
-                ].map((chart, index) => {
-                  // Generate labels for the last 7 days
-                  const labels = Array.from({ length: 7 }, (_, i) => {
-                    const d = new Date(trendsDate);
-                    d.setDate(d.getDate() - (6 - i));
-                    return `${d.getMonth() + 1}/${d.getDate()}`;
-                  });
-                  
-                  const chartLabels = labels;
-
-                  return (
-                    <InteractiveChart 
-                      key={chart.id} 
-                      id={chart.id}
-                      data={chart.data} 
-                      labels={chartLabels} 
-                      target={chart.target} 
-                      color={chart.color} 
-                      unit={chart.unit} 
-                      theme={theme} 
-                      title={chart.title}
-                      type={chart.type}
-                      styles={styles}
-                    />
-                  );
-                })}
+                <WeeklyChart title="Calories Consumed" data={getWeeklyLogData(foodLogs, 'calories')} unit="kcal" color="#FF3B30" theme={theme} target={parseInt(consumeCalories) || 2000} />
+                <WeeklyChart title="Steps" data={weeklySteps} unit="steps" color="#AF52DE" theme={theme} target={parseInt(stepGoal) || 10000} />
+                <WeeklyChart title="Active Calories" data={weeklyActiveCalories} unit="kcal" color="#FF9500" theme={theme} target={parseInt(activeCalories) || 500} />
+                <WeeklyChart title="Active Time" data={weeklyActiveTime} unit="min" color="#5856D6" theme={theme} target={parseInt(activeTimeGoal) || 60} />
+                <WeeklyChart title="Sleep" data={getWeeklyLogData(sleepLogs, 'hours')} unit="hrs" color="#5AC8FA" theme={theme} target={parseFloat(sleepTarget) || 8} />
+                <WeightLineChart data={getWeightTrendData()} theme={theme} unit={useMetric ? 'kg' : 'lbs'} />
               </ScrollView>
             )}
           </View>
@@ -1937,17 +2548,47 @@ export default function App() {
           {/* BOTTOM TAB BAR */}
           <View style={styles.tabBar}>
             <TouchableOpacity style={styles.tabItem} onPress={() => setActiveTab('Home')}>
-              <MaterialCommunityIcons name={activeTab === 'Home' ? "home" : "home-outline"} size={32} color={activeTab === 'Home' ? theme.primary : '#8E8E93'} />
+              <AnimatedIcon 
+                name={activeTab === 'Home' ? "home" : "home-outline"} 
+                size={32} 
+                color={activeTab === 'Home' ? theme.primary : '#8E8E93'} 
+                style={activeTab === 'Home' ? { 
+                  textShadowColor: theme.primary, 
+                  textShadowOffset: { width: 0, height: 0 }, 
+                  textShadowRadius: 10,
+                  transform: [{ scale: scaleAnim }]
+                } : undefined}
+              />
               <Text style={[styles.tabText, activeTab === 'Home' && styles.tabTextActive]}>Home</Text>
             </TouchableOpacity>
             
             <TouchableOpacity style={styles.tabItem} onPress={() => setActiveTab('Log')}>
-              <MaterialCommunityIcons name="format-list-bulleted" size={32} color={activeTab === 'Log' ? theme.primary : '#8E8E93'} />
+              <AnimatedIcon 
+                name="format-list-bulleted" 
+                size={32} 
+                color={activeTab === 'Log' ? theme.primary : '#8E8E93'} 
+                style={activeTab === 'Log' ? { 
+                  textShadowColor: theme.primary, 
+                  textShadowOffset: { width: 0, height: 0 }, 
+                  textShadowRadius: 10,
+                  transform: [{ scale: scaleAnim }]
+                } : undefined}
+              />
               <Text style={[styles.tabText, activeTab === 'Log' && styles.tabTextActive]}>Log</Text>
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.tabItem} onPress={() => setActiveTab('Trends')}>
-              <MaterialCommunityIcons name="poll" size={32} color={activeTab === 'Trends' ? theme.primary : '#8E8E93'} />
+              <AnimatedIcon 
+                name="poll" 
+                size={32} 
+                color={activeTab === 'Trends' ? theme.primary : '#8E8E93'} 
+                style={activeTab === 'Trends' ? { 
+                  textShadowColor: theme.primary, 
+                  textShadowOffset: { width: 0, height: 0 }, 
+                  textShadowRadius: 10,
+                  transform: [{ scale: scaleAnim }]
+                } : undefined}
+              />
               <Text style={[styles.tabText, activeTab === 'Trends' && styles.tabTextActive]}>Trends</Text>
             </TouchableOpacity>
           </View>
@@ -2084,32 +2725,32 @@ export default function App() {
             visible={viewLogModalVisible}
             onRequestClose={() => setViewLogModalVisible(false)}
           >
-            <View style={styles.modalContainer}>
-                <View style={[styles.modalContent, { maxHeight: '70%' }]}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 }}>
-                        <Text style={styles.modalTitle}>{viewLogMeal} Logs</Text>
-                        <TouchableOpacity onPress={() => setViewLogModalVisible(false)}>
-                            <MaterialCommunityIcons name="close" size={24} color={theme.text} />
-                        </TouchableOpacity>
-                    </View>
-                    <ScrollView>
-                        {getMealLogs(viewLogMeal).length > 0 ? (
-                            getMealLogs(viewLogMeal).map((log) => (
-                                <View key={log.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.border }}>
-                                    <View style={{ flex: 1 }}>
-                                        <Text style={{ color: theme.text, fontSize: 16, fontWeight: '500' }}>{log.name}</Text>
-                                        <Text style={{ color: theme.subtext, fontSize: 14 }}>{log.calories} kcal</Text>
-                                    </View>
-                                    <TouchableOpacity onPress={() => deleteFoodLog(log.id)} style={{ padding: 8 }}>
-                                        <MaterialCommunityIcons name="trash-can-outline" size={22} color={theme.accent} />
-                                    </TouchableOpacity>
-                                </View>
-                            ))
-                        ) : (
-                            <Text style={{ color: theme.subtext, textAlign: 'center', marginTop: 20, fontStyle: 'italic' }}>No items logged for this meal.</Text>
-                        )}
-                    </ScrollView>
+            <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' }}>
+              <View style={{ backgroundColor: theme.surface, paddingBottom: 40, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '80%' }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: theme.border }}>
+                  <Text style={{ fontSize: 18, fontWeight: 'bold', color: theme.text }}>{viewLogMeal} Log</Text>
+                  <TouchableOpacity onPress={() => setViewLogModalVisible(false)}>
+                    <MaterialCommunityIcons name="close" size={24} color={theme.text} />
+                  </TouchableOpacity>
                 </View>
+                <ScrollView contentContainerStyle={{ padding: 16 }}>
+                  {getMealLogs(viewLogMeal).length > 0 ? (
+                    getMealLogs(viewLogMeal).map((log) => (
+                      <View key={log.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.border }}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ color: theme.text, fontSize: 16, fontWeight: '600' }}>{log.name}</Text>
+                          <Text style={{ color: theme.subtext, fontSize: 14 }}>{log.calories} kcal</Text>
+                        </View>
+                        <TouchableOpacity onPress={() => confirmDeleteFoodLog(log.id)} style={{ padding: 8 }}>
+                          <Ionicons name="trash-outline" size={24} color={theme.accent} />
+                        </TouchableOpacity>
+                      </View>
+                    ))
+                  ) : (
+                    <Text style={{ color: theme.subtext, textAlign: 'center', marginTop: 20, fontStyle: 'italic' }}>No items logged.</Text>
+                  )}
+                </ScrollView>
+              </View>
             </View>
           </Modal>
 
@@ -2210,193 +2851,6 @@ export default function App() {
             </TouchableOpacity>
           </Modal>
 
-          {/* EXPORT MODAL */}
-          <Modal
-            animationType="slide"
-            transparent={true}
-            visible={showExportModal}
-            onRequestClose={() => setShowExportModal(false)}
-          >
-            <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.6)' }}>
-              <View style={{ backgroundColor: theme.surface, paddingBottom: 40, borderTopLeftRadius: 30, borderTopRightRadius: 30, shadowColor: '#000', shadowOffset: {width: 0, height: -5}, shadowOpacity: 0.3, shadowRadius: 15, elevation: 20 }}>
-                
-                {/* Header */}
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 24, paddingVertical: 20, borderBottomWidth: 1, borderBottomColor: theme.border }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    {exportStep !== 'type' && (
-                      <TouchableOpacity 
-                        onPress={() => {
-                          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                          setExportStep(exportStep === 'format' ? 'period' : 'type');
-                        }} 
-                        style={{ marginRight: 15, padding: 4 }}
-                      >
-                        <MaterialCommunityIcons name="arrow-left" size={24} color={theme.text} />
-                      </TouchableOpacity>
-                    )}
-                    <Text style={{ fontSize: 20, fontWeight: 'bold', color: theme.text }}>
-                      {exportStep === 'type' ? 'Export Data' : exportStep === 'period' ? 'Select Range' : 'File Format'}
-                    </Text>
-                  </View>
-                  <TouchableOpacity onPress={() => setShowExportModal(false)} style={{ padding: 8, backgroundColor: theme.surfaceHighlight, borderRadius: 20 }}>
-                    <MaterialCommunityIcons name="close" size={20} color={theme.text} />
-                  </TouchableOpacity>
-                </View>
-                
-                <View style={{ padding: 24 }}>
-                  {exportStep === 'type' && (
-                    <View>
-                      <Text style={{ color: theme.subtext, marginBottom: 20, fontSize: 16 }}>Choose the time range for your report.</Text>
-                      {[
-                        { id: 'weekly', label: 'Weekly Report', icon: 'calendar-week', desc: 'Last 7 days details' },
-                        { id: 'monthly', label: 'Monthly Report', icon: 'calendar-month', desc: 'Daily summary for a month' },
-                        { id: 'yearly', label: 'Yearly Report', icon: 'calendar-blank', desc: 'Monthly overview for a year' }
-                      ].map((item) => (
-                        <TouchableOpacity 
-                          key={item.id}
-                          style={{ 
-                            padding: 20, 
-                            backgroundColor: theme.surfaceHighlight, 
-                            borderRadius: 20, 
-                            marginBottom: 16, 
-                            flexDirection: 'row', 
-                            alignItems: 'center',
-                            borderWidth: 1, 
-                            borderColor: theme.border
-                          }}
-                          onPress={() => {
-                            setExportType(item.id);
-                            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                            setExportStep('period');
-                          }}
-                        >
-                          <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: theme.surface, justifyContent: 'center', alignItems: 'center', marginRight: 16 }}>
-                            <MaterialCommunityIcons name={item.icon} size={24} color={theme.primary} />
-                          </View>
-                          <View style={{ flex: 1 }}>
-                            <Text style={{ fontSize: 17, fontWeight: 'bold', color: theme.text, marginBottom: 4 }}>{item.label}</Text>
-                            <Text style={{ fontSize: 13, color: theme.subtext }}>{item.desc}</Text>
-                          </View>
-                          <MaterialCommunityIcons name="chevron-right" size={24} color={theme.subtext} />
-                        </TouchableOpacity>
-                      ))}
-                    </View>
-                  )}
-
-                  {exportStep === 'period' && (
-                    <View style={{ alignItems: 'center' }}>
-                      <Text style={{ color: theme.subtext, marginBottom: 30, fontSize: 16, textAlign: 'center' }}>
-                        Select the specific {exportType === 'weekly' ? 'week' : exportType === 'monthly' ? 'month' : 'year'} you want to export.
-                      </Text>
-                      
-                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%', marginBottom: 40, backgroundColor: theme.surfaceHighlight, padding: 15, borderRadius: 24, borderWidth: 1, borderColor: theme.border }}>
-                        <TouchableOpacity 
-                          style={{ padding: 10, backgroundColor: theme.surface, borderRadius: 15 }}
-                          onPress={() => {
-                            const d = new Date(exportDate);
-                            if (exportType === 'weekly') d.setDate(d.getDate() - 7);
-                            else if (exportType === 'monthly') d.setMonth(d.getMonth() - 1);
-                            else d.setFullYear(d.getFullYear() - 1);
-                            setExportDate(d);
-                          }}
-                        >
-                          <MaterialCommunityIcons name="chevron-left" size={28} color={theme.text} />
-                        </TouchableOpacity>
-                        
-                        <View style={{ alignItems: 'center' }}>
-                          <Text style={{ fontSize: 18, fontWeight: 'bold', color: theme.text, marginBottom: 4 }}>
-                            {getExportPeriodString()}
-                          </Text>
-                          <Text style={{ fontSize: 12, color: theme.primary, fontWeight: '600', textTransform: 'uppercase' }}>
-                            {exportType}
-                          </Text>
-                        </View>
-
-                        <TouchableOpacity 
-                          style={{ padding: 10, backgroundColor: theme.surface, borderRadius: 15 }}
-                          onPress={() => {
-                            const d = new Date(exportDate);
-                            if (exportType === 'weekly') d.setDate(d.getDate() + 7);
-                            else if (exportType === 'monthly') d.setMonth(d.getMonth() + 1);
-                            else d.setFullYear(d.getFullYear() + 1);
-                            setExportDate(d);
-                          }}
-                        >
-                          <MaterialCommunityIcons name="chevron-right" size={28} color={theme.text} />
-                        </TouchableOpacity>
-                      </View>
-
-                      <TouchableOpacity 
-                        activeOpacity={0.8}
-                        style={{ width: '100%' }}
-                        onPress={() => {
-                          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                          setExportStep('format');
-                        }}
-                      >
-                        <LinearGradient
-                          colors={[theme.primary, theme.primaryLight]}
-                          start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-                          style={styles.actionButton}
-                        >
-                          <Text style={styles.actionButtonText}>Continue</Text>
-                          <MaterialCommunityIcons name="arrow-right" size={24} color="#FFF" />
-                        </LinearGradient>
-                      </TouchableOpacity>
-                    </View>
-                  )}
-
-                  {exportStep === 'format' && (
-                    <View>
-                      <Text style={{ color: theme.subtext, marginBottom: 20, fontSize: 16 }}>Select your preferred file format.</Text>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                        {[
-                          { id: 'csv', label: 'CSV', icon: 'file-delimited-outline', color: '#34C759', desc: 'Spreadsheet' },
-                          { id: 'pdf', label: 'PDF', icon: 'file-pdf-box', color: '#FF3B30', desc: 'Document' }
-                        ].map((item) => (
-                          <TouchableOpacity 
-                            key={item.id}
-                            style={{ 
-                              flex: 1, 
-                              marginHorizontal: 8, 
-                              padding: 24, 
-                              backgroundColor: theme.surfaceHighlight, 
-                              borderRadius: 24, 
-                              alignItems: 'center', 
-                              borderWidth: 1, 
-                              borderColor: theme.border,
-                              shadowColor: theme.cardShadow,
-                              shadowOffset: { width: 0, height: 4 },
-                              shadowOpacity: 0.1,
-                              shadowRadius: 8,
-                              elevation: 4
-                            }}
-                            onPress={() => handleExportAction(item.id)}
-                            disabled={exportLoading !== null}
-                          >
-                            <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: theme.surface, justifyContent: 'center', alignItems: 'center', marginBottom: 16 }}>
-                              {exportLoading === item.id ? (
-                                <ActivityIndicator size="small" color={item.color} />
-                              ) : (
-                                <MaterialCommunityIcons 
-                                  name={item.icon} 
-                                  size={32} 
-                                  color={exportLoading ? theme.subtext : item.color} 
-                                />
-                              )}
-                            </View>
-                            <Text style={{ fontSize: 18, fontWeight: 'bold', color: exportLoading && exportLoading !== item.id ? theme.subtext : theme.text, marginBottom: 4 }}>{item.label}</Text>
-                            <Text style={{ fontSize: 13, color: theme.subtext }}>{item.desc}</Text>
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    </View>
-                  )}
-                </View>
-              </View>
-            </View>
-          </Modal>
-
           {/* WATER LOGGING MODAL */}
           <Modal
             animationType="slide"
@@ -2486,7 +2940,11 @@ export default function App() {
                   <Text style={{ color: theme.text, fontWeight: 'bold', marginBottom: 10 }}>History</Text>
                   <ScrollView style={{ maxHeight: 150 }}>
                     {weightLogs.length > 0 ? (
-                      [...weightLogs].sort((a, b) => new Date(b.date) - new Date(a.date)).map(log => (
+                      [...weightLogs].sort((a, b) => {
+                        const dateDiff = new Date(b.date) - new Date(a.date);
+                        if (dateDiff !== 0) return dateDiff;
+                        return b.id.localeCompare(a.id);
+                      }).map(log => (
                         <View key={log.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: theme.border }}>
                           <View>
                             <Text style={{ color: theme.text, fontWeight: '600' }}>{log.weight} {useMetric ? 'kg' : 'lbs'}</Text>
@@ -2557,6 +3015,81 @@ export default function App() {
                 </View>
               </View>
             </KeyboardAvoidingView>
+          </Modal>
+
+          {/* EXPORT MODAL */}
+          <Modal
+            animationType="slide"
+            transparent={true}
+            visible={showShareModal}
+            onRequestClose={() => setShowShareModal(false)}
+          >
+            <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' }}>
+              <View style={{ backgroundColor: theme.surface, paddingBottom: 40, borderTopLeftRadius: 24, borderTopRightRadius: 24 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: theme.border }}>
+                  <Text style={{ fontSize: 18, fontWeight: 'bold', color: theme.text }}>Export Trends</Text>
+                  <TouchableOpacity onPress={() => setShowShareModal(false)}>
+                    <MaterialCommunityIcons name="close" size={24} color={theme.text} />
+                  </TouchableOpacity>
+                </View>
+                
+                <View style={{ padding: 24 }}>
+                  {/* Type Selector */}
+                  <Text style={{ color: theme.subtext, marginBottom: 10, fontWeight: '600' }}>Report Type</Text>
+                  <View style={{ flexDirection: 'row', backgroundColor: theme.surfaceHighlight, borderRadius: 12, padding: 4, marginBottom: 20 }}>
+                    {['Weekly', 'Monthly', 'Yearly'].map((t) => (
+                      <TouchableOpacity 
+                        key={t} 
+                        style={{ flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 10, backgroundColor: exportType === t.toLowerCase() ? theme.surface : 'transparent', shadowColor: '#000', shadowOpacity: exportType === t.toLowerCase() ? 0.1 : 0, shadowRadius: 2 }}
+                        onPress={() => setExportType(t.toLowerCase())}
+                      >
+                        <Text style={{ color: exportType === t.toLowerCase() ? theme.text : theme.subtext, fontWeight: '600' }}>{t}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+
+                  {/* Date Selector */}
+                  <Text style={{ color: theme.subtext, marginBottom: 10, fontWeight: '600' }}>Date Range</Text>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: theme.inputBg, borderRadius: 12, padding: 12, marginBottom: 20, borderWidth: 1, borderColor: theme.border }}>
+                    <TouchableOpacity onPress={() => changeExportDate(-1)}>
+                      <MaterialCommunityIcons name="chevron-left" size={24} color={theme.primary} />
+                    </TouchableOpacity>
+                    <Text style={{ color: theme.text, fontSize: 16, fontWeight: 'bold' }}>
+                      {exportType === 'weekly' ? formatWeekRange(exportDate) : 
+                       exportType === 'monthly' ? exportDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) :
+                       exportDate.getFullYear()}
+                    </Text>
+                    <TouchableOpacity onPress={() => changeExportDate(1)}>
+                      <MaterialCommunityIcons name="chevron-right" size={24} color={theme.primary} />
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Format Selector */}
+                  <Text style={{ color: theme.subtext, marginBottom: 10, fontWeight: '600' }}>Format</Text>
+                  <View style={{ flexDirection: 'row', marginBottom: 30 }}>
+                    {['PDF', 'CSV'].map((f) => (
+                      <TouchableOpacity 
+                        key={f} 
+                        style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: exportFormat === f.toLowerCase() ? theme.primary : theme.border, backgroundColor: exportFormat === f.toLowerCase() ? 'rgba(10, 132, 255, 0.1)' : 'transparent', marginRight: f === 'PDF' ? 10 : 0 }}
+                        onPress={() => setExportFormat(f.toLowerCase())}
+                      >
+                        <MaterialCommunityIcons name={f === 'PDF' ? 'file-pdf-box' : 'file-delimited'} size={20} color={exportFormat === f.toLowerCase() ? theme.primary : theme.subtext} style={{ marginRight: 8 }} />
+                        <Text style={{ color: exportFormat === f.toLowerCase() ? theme.primary : theme.subtext, fontWeight: '600' }}>{f}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+
+                  {/* Export Button */}
+                  <TouchableOpacity 
+                    style={{ backgroundColor: theme.primary, borderRadius: 16, paddingVertical: 16, alignItems: 'center', flexDirection: 'row', justifyContent: 'center' }}
+                    onPress={exportData}
+                  >
+                    <Ionicons name="share-outline" size={20} color="#FFF" style={{ marginRight: 8 }} />
+                    <Text style={{ color: '#FFF', fontSize: 16, fontWeight: 'bold' }}>Export Report</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
           </Modal>
         </View>
       </LinearGradient>
@@ -2722,30 +3255,66 @@ export default function App() {
                 </>
               )}
 
-              {/* PERSONAL INFORMATION SECTION */}
+              {/* ACCOUNT SECTION (Editing Only) */}
+              {isEditingProfile && (
+                <View style={styles.settingSection}>
+                  <Text style={styles.settingSectionTitle}>Account</Text>
+                  <View style={styles.settingCard}>
+                    {/* First Name */}
+                    <View style={styles.settingRow}>
+                      <Ionicons name="person" size={24} color="#007AFF" style={styles.settingIcon} />
+                      <Text style={styles.settingLabel}>First Name</Text>
+                      <TextInput style={styles.settingInput} value={firstName} onChangeText={setFirstName} placeholder="First Name" placeholderTextColor={theme.subtext} />
+                    </View>
+                    <View style={styles.settingDivider} />
+
+                    {/* Last Name */}
+                    <View style={styles.settingRow}>
+                      <Ionicons name="person" size={24} color="#007AFF" style={styles.settingIcon} />
+                      <Text style={styles.settingLabel}>Last Name</Text>
+                      <TextInput style={styles.settingInput} value={lastName} onChangeText={setLastName} placeholder="Last Name" placeholderTextColor={theme.subtext} />
+                    </View>
+                    <View style={styles.settingDivider} />
+
+                    {/* Email */}
+                    <View style={styles.settingRow}>
+                      <Ionicons name="mail" size={24} color="#5AC8FA" style={styles.settingIcon} />
+                      <Text style={styles.settingLabel}>Email</Text>
+                      <TextInput style={styles.settingInput} value={email} onChangeText={setEmail} placeholder="Enter your email" placeholderTextColor={theme.subtext} keyboardType="email-address" autoCapitalize="none" />
+                    </View>
+                    <View style={styles.settingDivider} />
+
+                    {/* Phone */}
+                    <View style={styles.settingRow}>
+                      <Ionicons name="call" size={24} color="#34C759" style={styles.settingIcon} />
+                      <Text style={styles.settingLabel}>Phone</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        <TouchableOpacity 
+                          style={{ flexDirection: 'row', alignItems: 'center', marginRight: 4 }}
+                          onPress={() => setShowCountryPicker(true)}
+                        >
+                          <Text style={{ color: theme.primary, fontSize: 16 }}>+{selectedCountry.dial_code}</Text>
+                          <Ionicons name="chevron-down" size={12} color={theme.primary} style={{ marginLeft: 2 }} />
+                        </TouchableOpacity>
+                        <TextInput style={[styles.settingInput, { flex: 0, minWidth: 120 }]} value={phoneNumber} onChangeText={handlePhoneChange} placeholder={selectedCountry.mask.replace(/9/g, '#')} placeholderTextColor={theme.subtext} keyboardType="phone-pad" maxLength={20} />
+                      </View>
+                    </View>
+                    <View style={styles.settingDivider} />
+
+                    {/* Password */}
+                    <View style={styles.settingRow}>
+                      <Ionicons name="lock-closed" size={24} color="#FF3B30" style={styles.settingIcon} />
+                      <Text style={styles.settingLabel}>Password</Text>
+                      <TextInput style={styles.settingInput} value={newPassword} onChangeText={setNewPassword} placeholder="Enter new password" placeholderTextColor={theme.subtext} secureTextEntry />
+                    </View>
+                  </View>
+                </View>
+              )}
+
+              {/* BODY DETAILS SECTION */}
               <View style={styles.settingSection}>
-                <Text style={styles.settingSectionTitle}>Personal Information</Text>
+                <Text style={styles.settingSectionTitle}>Body Details</Text>
                 <View style={styles.settingCard}>
-                  {isEditingProfile && (
-                    <>
-                      {/* First Name */}
-                      <View style={styles.settingRow}>
-                        <Ionicons name="person" size={24} color="#007AFF" style={styles.settingIcon} />
-                        <Text style={styles.settingLabel}>First Name</Text>
-                        <TextInput style={styles.settingInput} value={firstName} onChangeText={setFirstName} placeholder="First Name" placeholderTextColor={theme.subtext} />
-                      </View>
-                      <View style={styles.settingDivider} />
-
-                      {/* Last Name */}
-                      <View style={styles.settingRow}>
-                        <Ionicons name="person" size={24} color="#007AFF" style={styles.settingIcon} />
-                        <Text style={styles.settingLabel}>Last Name</Text>
-                        <TextInput style={styles.settingInput} value={lastName} onChangeText={setLastName} placeholder="Last Name" placeholderTextColor={theme.subtext} />
-                      </View>
-                      <View style={styles.settingDivider} />
-                    </>
-                  )}
-
                   {/* Sex */}
                   <TouchableOpacity style={styles.settingRow} onPress={() => setShowGenderOptions(true)}>
                     <Ionicons name={gender === 'Female' ? 'woman' : gender === 'Male' ? 'man' : 'people'} size={24} color="#5856D6" style={styles.settingIcon} />
@@ -2779,47 +3348,20 @@ export default function App() {
                   {/* Current Weight */}
                   <TouchableOpacity style={styles.settingRow} onPress={() => setActivePicker('currentWeight')}>
                     <Ionicons name="body" size={24} color="#34C759" style={styles.settingIcon} />
-                    <Text style={styles.settingLabel}>Starting Weight ({useMetric ? "kg" : "lbs"})</Text>
+                    <Text style={styles.settingLabel}>Current Weight ({useMetric ? "kg" : "lbs"})</Text>
                     <Text style={[styles.settingValue, currentWeight ? { color: theme.primary } : {}]}>{currentWeight || 'Select'}</Text>
                   </TouchableOpacity>
-                  
-                  {isEditingProfile && (
-                    <>
-                      <View style={styles.settingDivider} />
+                  <View style={styles.settingDivider} />
 
-                      {/* Email */}
-                      <View style={styles.settingRow}>
-                        <Ionicons name="mail" size={24} color="#5AC8FA" style={styles.settingIcon} />
-                        <Text style={styles.settingLabel}>Email</Text>
-                        <TextInput style={styles.settingInput} value={email} onChangeText={setEmail} placeholder="Enter your email" placeholderTextColor={theme.subtext} keyboardType="email-address" autoCapitalize="none" />
-                      </View>
-                      <View style={styles.settingDivider} />
-
-                      {/* Phone */}
-                      <View style={styles.settingRow}>
-                        <Ionicons name="call" size={24} color="#34C759" style={styles.settingIcon} />
-                        <Text style={styles.settingLabel}>Phone</Text>
-                        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                          <TouchableOpacity 
-                            style={{ flexDirection: 'row', alignItems: 'center', marginRight: 4 }}
-                            onPress={() => setShowCountryPicker(true)}
-                          >
-                            <Text style={{ color: theme.primary, fontSize: 16 }}>+{selectedCountry.dial_code}</Text>
-                            <Ionicons name="chevron-down" size={12} color={theme.primary} style={{ marginLeft: 2 }} />
-                          </TouchableOpacity>
-                          <TextInput style={[styles.settingInput, { flex: 0, minWidth: 120 }]} value={phoneNumber} onChangeText={handlePhoneChange} placeholder={selectedCountry.mask.replace(/9/g, '#')} placeholderTextColor={theme.subtext} keyboardType="phone-pad" maxLength={20} />
-                        </View>
-                      </View>
-                      <View style={styles.settingDivider} />
-
-                      {/* Password */}
-                      <View style={styles.settingRow}>
-                        <Ionicons name="lock-closed" size={24} color="#FF3B30" style={styles.settingIcon} />
-                        <Text style={styles.settingLabel}>Password</Text>
-                        <TextInput style={styles.settingInput} value={newPassword} onChangeText={setNewPassword} placeholder="Enter new password" placeholderTextColor={theme.subtext} secureTextEntry />
-                      </View>
-                    </>
-                  )}
+                  {/* BMI Calculator */}
+                  <View style={styles.settingRow}>
+                    <Ionicons name="calculator" size={24} color={bmiData ? bmiData.color : theme.subtext} style={styles.settingIcon} />
+                    <Text style={styles.settingLabel}>BMI</Text>
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Text style={[styles.settingValue, { color: theme.text, fontWeight: 'bold' }]}>{bmiData ? bmiData.value : '--'}</Text>
+                      <Text style={{ fontSize: 12, color: bmiData ? bmiData.color : theme.subtext, fontWeight: '600' }}>{bmiData ? bmiData.category : ''}</Text>
+                    </View>
+                  </View>
                 </View>
               </View>
 
@@ -2840,6 +3382,14 @@ export default function App() {
                     <Ionicons name="trophy" size={24} color="#FFCC00" style={styles.settingIcon} />
                     <Text style={styles.settingLabel}>Weight ({useMetric ? "kg" : "lbs"})</Text>
                     <Text style={[styles.settingValue, goalWeight ? { color: theme.primary } : {}]}>{goalWeight || 'Select'}</Text>
+                  </TouchableOpacity>
+                  <View style={styles.settingDivider} />
+
+                  {/* Target Date */}
+                  <TouchableOpacity style={styles.settingRow} onPress={() => setShowTargetDatePicker(true)}>
+                    <Ionicons name="calendar-outline" size={24} color="#FF2D55" style={styles.settingIcon} />
+                    <Text style={styles.settingLabel}>Target Date</Text>
+                    <Text style={[styles.settingValue, targetDate ? { color: theme.primary } : {}]}>{targetDate ? targetDate.toLocaleDateString() : 'Select'}</Text>
                   </TouchableOpacity>
                   <View style={styles.settingDivider} />
 
@@ -2888,6 +3438,19 @@ export default function App() {
               <View style={styles.settingSection}>
                 <Text style={styles.settingSectionTitle}>App Settings</Text>
                 <View style={styles.settingCard}>
+                  {/* Units */}
+                  <View style={styles.settingRow}>
+                    <Ionicons name="options" size={24} color="#8E8E93" style={styles.settingIcon} />
+                    <Text style={styles.settingLabel}>Units ({useMetric ? 'Metric' : 'Imperial'})</Text>
+                    <Switch
+                      trackColor={{ false: theme.border, true: theme.primary }}
+                      thumbColor={"#FFF"}
+                      onValueChange={toggleUnits}
+                      value={useMetric}
+                    />
+                  </View>
+                  <View style={styles.settingDivider} />
+
                   {/* Theme Selector */}
                   <View style={[styles.settingRow, { flexDirection: 'column', alignItems: 'stretch', paddingVertical: 16 }]}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
@@ -2950,6 +3513,36 @@ export default function App() {
                   </View>
                   <View style={styles.settingDivider} />
 
+                  {/* Permissions */}
+                  <TouchableOpacity 
+                    style={styles.settingRow}
+                    onPress={() => {
+                      Pedometer.requestPermissionsAsync().then(() => {
+                        fetchHealthData();
+                        Alert.alert("Permissions Synced", "Health access request triggered.");
+                      }).catch(e => {
+                        console.log('Permission error', e);
+                        fetchHealthData();
+                      });
+                    }}
+                  >
+                    <Ionicons name="shield-checkmark" size={24} color="#34C759" style={styles.settingIcon} />
+                    <Text style={styles.settingLabel}>Request Health Access</Text>
+                    <Ionicons name="chevron-forward" size={20} color={theme.subtext} />
+                  </TouchableOpacity>
+                  <View style={styles.settingDivider} />
+
+                  {/* Data Sources */}
+                  <TouchableOpacity 
+                    style={styles.settingRow}
+                    onPress={() => setShowDataSources(true)}
+                  >
+                    <Ionicons name="server-outline" size={24} color={theme.primary} style={styles.settingIcon} />
+                    <Text style={styles.settingLabel}>Data Sources</Text>
+                    <Ionicons name="chevron-forward" size={20} color={theme.subtext} />
+                  </TouchableOpacity>
+                  <View style={styles.settingDivider} />
+
                   {/* Notifications */}
                   <View style={styles.settingRow}>
                     <Ionicons name="notifications" size={24} color="#FF3B30" style={styles.settingIcon} />
@@ -2959,19 +3552,6 @@ export default function App() {
                       thumbColor={"#FFF"}
                       onValueChange={setNotificationsEnabled}
                       value={notificationsEnabled}
-                    />
-                  </View>
-                  <View style={styles.settingDivider} />
-
-                  {/* Units */}
-                  <View style={styles.settingRow}>
-                    <Ionicons name="options" size={24} color="#8E8E93" style={styles.settingIcon} />
-                    <Text style={styles.settingLabel}>Units ({useMetric ? 'Metric' : 'Imperial'})</Text>
-                    <Switch
-                      trackColor={{ false: theme.border, true: theme.primary }}
-                      thumbColor={"#FFF"}
-                      onValueChange={toggleUnits}
-                      value={useMetric}
                     />
                   </View>
                 </View>
@@ -2988,7 +3568,7 @@ export default function App() {
                       // Update stored data
                       const userData = { 
                         firstName, lastName, email, phoneNumber, password,
-                        gender, dob, height, currentWeight, useMetric,
+                        gender, dob, height, currentWeight, useMetric, targetDate,
                         proteinGoal, carbsGoal, fatGoal, consumeCalories, stepGoal, goalWeight, activeCalories, activeTimeGoal, waterGoal, sleepTarget
                       };
                       await AsyncStorage.setItem('userProfile', JSON.stringify(userData));
@@ -3006,7 +3586,7 @@ export default function App() {
                       // Save full profile
                       const userData = { 
                         firstName, lastName, email, phoneNumber, password,
-                        gender, dob, height, currentWeight, useMetric,
+                        gender, dob, height, currentWeight, useMetric, targetDate,
                         proteinGoal, carbsGoal, fatGoal, consumeCalories, stepGoal, goalWeight, activeCalories, activeTimeGoal, waterGoal, sleepTarget
                       };
                       await AsyncStorage.setItem('userProfile', JSON.stringify(userData));
@@ -3342,6 +3922,26 @@ export default function App() {
               display="spinner"
               onChange={(event, date) => { setShowDobPicker(false); if (date) setDob(date); }}
             />
+          )
+        )}
+
+        {/* Target Date Picker Modal */}
+        {showTargetDatePicker && (
+          Platform.OS === 'ios' ? (
+            <Modal transparent={true} animationType="slide" visible={showTargetDatePicker} onRequestClose={() => setShowTargetDatePicker(false)}>
+              <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' }}>
+                <View style={{ backgroundColor: theme.surface, paddingBottom: 20 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'flex-end', padding: 10, borderBottomWidth: 1, borderBottomColor: theme.border }}>
+                    <TouchableOpacity onPress={() => setShowTargetDatePicker(false)}>
+                      <Text style={{ color: theme.primary, fontSize: 18, fontWeight: 'bold' }}>Done</Text>
+                    </TouchableOpacity>
+                  </View>
+                  <DateTimePicker value={targetDate || new Date()} mode="date" display="spinner" minimumDate={new Date()} onChange={(event, date) => { if (date) setTargetDate(date); }} textColor={theme.text} />
+                </View>
+              </View>
+            </Modal>
+          ) : (
+            <DateTimePicker value={targetDate || new Date()} mode="date" display="spinner" minimumDate={new Date()} onChange={(event, date) => { setShowTargetDatePicker(false); if (date) setTargetDate(date); }} />
           )
         )}
 
@@ -3736,261 +4336,148 @@ export default function App() {
             </View>
           </KeyboardAvoidingView>
         </Modal>
+
+        {/* DATA SOURCES MODAL */}
+        <Modal
+          animationType="slide"
+          transparent={true}
+          visible={showDataSources}
+          onRequestClose={() => setShowDataSources(false)}
+        >
+          <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' }}>
+            <View style={{ backgroundColor: theme.surface, paddingBottom: 40, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '80%' }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: theme.border }}>
+                <Text style={{ fontSize: 18, fontWeight: 'bold', color: theme.text }}>Data Sources</Text>
+                <TouchableOpacity onPress={() => setShowDataSources(false)}>
+                  <Text style={{ color: theme.primary, fontSize: 18, fontWeight: 'bold' }}>Done</Text>
+                </TouchableOpacity>
+              </View>
+              <ScrollView contentContainerStyle={{ padding: 24 }}>
+                <Text style={{ color: theme.subtext, marginBottom: 20 }}>
+                  My Fitness Companion uses the following data sources to track your activity. 
+                  Permissions are managed by your device's Health settings.
+                </Text>
+
+                <View style={styles.settingCard}>
+                  {[
+                    { name: 'Steps', source: 'Apple Health', icon: 'footsteps', color: '#AF52DE', status: permissionDenied ? 'Denied' : 'Active' },
+                    { name: 'Active Energy', source: 'Apple Health', icon: 'flame', color: '#FF3B30', status: permissionDenied ? 'Denied' : 'Active' },
+                    { name: 'Exercise Time', source: 'Apple Health', icon: 'time', color: '#5856D6', status: permissionDenied ? 'Denied' : 'Active' },
+                    { name: 'Pedometer', source: 'Device Sensor', icon: 'walk', color: theme.primary, status: 'Fallback' },
+                  ].map((item, index) => (
+                    <View key={index}>
+                      <View style={styles.settingRow}>
+                        <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: theme.surfaceHighlight, justifyContent: 'center', alignItems: 'center', marginRight: 12 }}>
+                          <Ionicons name={item.icon} size={24} color={item.color} />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontSize: 16, color: theme.text, fontWeight: '600' }}>{item.name}</Text>
+                          <Text style={{ fontSize: 12, color: theme.subtext }}>{item.source}</Text>
+                        </View>
+                        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: item.status === 'Active' ? '#34C759' : theme.subtext, marginRight: 6 }} />
+                            <Text style={{ color: theme.subtext, fontSize: 14 }}>{item.status}</Text>
+                        </View>
+                      </View>
+                      {index < 3 && <View style={styles.settingDivider} />}
+                    </View>
+                  ))}
+                </View>
+                
+                <TouchableOpacity 
+                    style={{ marginTop: 20, alignItems: 'center' }}
+                    onPress={() => Linking.openSettings()}
+                >
+                    <Text style={{ color: theme.primary, fontWeight: '600' }}>Open Device Settings</Text>
+                </TouchableOpacity>
+              </ScrollView>
+            </View>
+          </View>
+        </Modal>
+
+        {/* EXPORT MODAL */}
+        <Modal
+          animationType="slide"
+          transparent={true}
+          visible={showShareModal}
+          onRequestClose={() => setShowShareModal(false)}
+        >
+          <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' }}>
+            <View style={{ backgroundColor: theme.surface, paddingBottom: 40, borderTopLeftRadius: 24, borderTopRightRadius: 24 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 16, borderBottomWidth: 1, borderBottomColor: theme.border }}>
+                <Text style={{ fontSize: 18, fontWeight: 'bold', color: theme.text }}>Export Trends</Text>
+                <TouchableOpacity onPress={() => setShowShareModal(false)}>
+                  <MaterialCommunityIcons name="close" size={24} color={theme.text} />
+                </TouchableOpacity>
+              </View>
+              
+              <View style={{ padding: 24 }}>
+                {/* Type Selector */}
+                <Text style={{ color: theme.subtext, marginBottom: 10, fontWeight: '600' }}>Report Type</Text>
+                <View style={{ flexDirection: 'row', backgroundColor: theme.surfaceHighlight, borderRadius: 12, padding: 4, marginBottom: 20 }}>
+                  {['Weekly', 'Monthly', 'Yearly'].map((t) => (
+                    <TouchableOpacity 
+                      key={t} 
+                      style={{ flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 10, backgroundColor: exportType === t.toLowerCase() ? theme.surface : 'transparent', shadowColor: '#000', shadowOpacity: exportType === t.toLowerCase() ? 0.1 : 0, shadowRadius: 2 }}
+                      onPress={() => setExportType(t.toLowerCase())}
+                    >
+                      <Text style={{ color: exportType === t.toLowerCase() ? theme.text : theme.subtext, fontWeight: '600' }}>{t}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                {/* Date Selector */}
+                <Text style={{ color: theme.subtext, marginBottom: 10, fontWeight: '600' }}>Date Range</Text>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: theme.inputBg, borderRadius: 12, padding: 12, marginBottom: 20, borderWidth: 1, borderColor: theme.border }}>
+                  <TouchableOpacity onPress={() => changeExportDate(-1)}>
+                    <MaterialCommunityIcons name="chevron-left" size={24} color={theme.primary} />
+                  </TouchableOpacity>
+                  <Text style={{ color: theme.text, fontSize: 16, fontWeight: 'bold' }}>
+                    {exportType === 'weekly' ? formatWeekRange(exportDate) : 
+                     exportType === 'monthly' ? exportDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) :
+                     exportDate.getFullYear()}
+                  </Text>
+                  <TouchableOpacity onPress={() => changeExportDate(1)}>
+                    <MaterialCommunityIcons name="chevron-right" size={24} color={theme.primary} />
+                  </TouchableOpacity>
+                </View>
+
+                {/* Format Selector */}
+                <Text style={{ color: theme.subtext, marginBottom: 10, fontWeight: '600' }}>Format</Text>
+                <View style={{ flexDirection: 'row', marginBottom: 30 }}>
+                  {['PDF', 'CSV'].map((f) => (
+                    <TouchableOpacity 
+                      key={f} 
+                      style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: exportFormat === f.toLowerCase() ? theme.primary : theme.border, backgroundColor: exportFormat === f.toLowerCase() ? 'rgba(10, 132, 255, 0.1)' : 'transparent', marginRight: f === 'PDF' ? 10 : 0 }}
+                      onPress={() => setExportFormat(f.toLowerCase())}
+                    >
+                      <MaterialCommunityIcons name={f === 'PDF' ? 'file-pdf-box' : 'file-delimited'} size={20} color={exportFormat === f.toLowerCase() ? theme.primary : theme.subtext} style={{ marginRight: 8 }} />
+                      <Text style={{ color: exportFormat === f.toLowerCase() ? theme.primary : theme.subtext, fontWeight: '600' }}>{f}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                {/* Export Button */}
+                <TouchableOpacity 
+                  style={{ backgroundColor: theme.primary, borderRadius: 16, paddingVertical: 16, alignItems: 'center', flexDirection: 'row', justifyContent: 'center' }}
+                  onPress={() => {
+                    Alert.alert('Export Started', `Generating ${exportFormat.toUpperCase()} report for ${exportType === 'weekly' ? formatWeekRange(exportDate) : exportType === 'monthly' ? exportDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : exportDate.getFullYear()}...`);
+                    setShowShareModal(false);
+                  }}
+                >
+                  <Ionicons name="share-outline" size={20} color="#FFF" style={{ marginRight: 8 }} />
+                  <Text style={{ color: '#FFF', fontSize: 16, fontWeight: 'bold' }}>Export Report</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </Modal>
       </KeyboardAvoidingView>
     </SafeAreaView>
     </LinearGradient>
     </SafeAreaProvider>
   );
 }
-
-const InteractiveChart = ({ id, data, labels, target, color, unit, theme, title, type = 'line', styles }) => {
-  const [activeIndex, setActiveIndex] = useState(null);
-  const [layoutWidth, setLayoutWidth] = useState(width - 16); // Default fallback
-  
-  const chartHeight = 150;
-  const padding = { top: 10, right: 40, bottom: 20, left: 40 };
-  
-  const onLayout = (event) => {
-    setLayoutWidth(event.nativeEvent.layout.width);
-  };
-
-  const drawWidth = layoutWidth - padding.left - padding.right;
-  const drawHeight = chartHeight - padding.top - padding.bottom;
-  
-  // Data processing
-  const allValues = [...data, target];
-  const minValue = Math.min(...allValues);
-  const maxValue = Math.max(...allValues);
-  const range = maxValue - minValue || 1;
-  const paddedMin = minValue - (range * 0.15); // 15% padding bottom
-  const paddedMax = maxValue + (range * 0.15); // 15% padding top
-  const paddedRange = paddedMax - paddedMin;
-
-  const getY = (value) => drawHeight + padding.top - ((value - paddedMin) / paddedRange) * drawHeight;
-  const getX = (index) => padding.left + (index * (drawWidth / (data.length - 1)));
-  const getBarX = (index) => padding.left + (index * (drawWidth / data.length));
-  const barWidth = (drawWidth / data.length) * 0.6;
-
-  // Average
-  const average = useMemo(() => Math.round(data.reduce((a, b) => a + b, 0) / data.length), [data]);
-
-  // Interaction
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: (evt, gestureState) => Math.abs(gestureState.dx) > 5,
-      onPanResponderGrant: (evt) => handleTouch(evt),
-      onPanResponderMove: (evt) => handleTouch(evt),
-      onPanResponderRelease: () => setActiveIndex(null),
-      onPanResponderTerminate: () => setActiveIndex(null),
-    })
-  ).current;
-
-  const handleTouch = (evt) => {
-    const locationX = evt.nativeEvent.locationX;
-    let index;
-    
-    if (type === 'line') {
-      index = Math.round(((locationX - padding.left) / drawWidth) * (data.length - 1));
-    } else {
-      index = Math.floor(((locationX - padding.left) / drawWidth) * data.length);
-    }
-    
-    if (index >= 0 && index < data.length) {
-      setActiveIndex(index);
-    }
-  };
-
-  const displayValue = activeIndex !== null ? data[activeIndex] : average;
-  const displayLabel = activeIndex !== null ? labels[activeIndex] : '';
-
-  // Path Generation
-  const linePath = data.map((value, index) => 
-    `${index === 0 ? 'M' : 'L'} ${getX(index)} ${getY(value)}`
-  ).join(' ');
-
-  const areaPath = `${linePath} L ${getX(data.length - 1)} ${drawHeight + padding.top} L ${getX(0)} ${drawHeight + padding.top} Z`;
-
-  // Y Axis Ticks (Min, Mid, Max)
-  let ticks = [minValue, Math.round((minValue + maxValue) / 2), maxValue];
-
-  if (id !== 'weight') {
-    ticks = ticks.filter(tick => Math.abs(getY(tick) - getY(target)) > 15);
-  }
-
-  return (
-    <LinearGradient 
-      colors={theme.gradientColors}
-      style={[styles.homeCard, { padding: 12 }]}
-      onLayout={onLayout}
-    >
-      {/* Dynamic Header */}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 10 }}>
-        <View>
-          <Text style={[styles.cardTitle, { marginBottom: 2, fontSize: 14, color: theme.subtext, textTransform: 'uppercase', letterSpacing: 0.5 }]}>{title}</Text>
-          <Text style={{ fontSize: 24, fontWeight: 'bold', color: theme.text }}>
-            {activeIndex === null && <Text style={{ fontSize: 14, color: theme.subtext, fontWeight: '600' }}>Avg: </Text>}
-            {displayValue} <Text style={{ fontSize: 14, color: theme.subtext, fontWeight: '600' }}>{unit}</Text>
-          </Text>
-        </View>
-        {activeIndex !== null && (
-            <View style={{ backgroundColor: theme.surfaceHighlight, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}>
-                <Text style={{ color: theme.subtext, fontSize: 12, fontWeight: '600' }}>{displayLabel}</Text>
-            </View>
-        )}
-      </View>
-
-      {/* Chart Area */}
-      <View {...panResponder.panHandlers}>
-        <Svg width={layoutWidth} height={chartHeight}>
-          <Defs>
-            <SvgLinearGradient id={`gradient-${color}`} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={color} stopOpacity="0.4" />
-              <Stop offset="1" stopColor={color} stopOpacity="0" />
-            </SvgLinearGradient>
-            <SvgLinearGradient id={`bar-gradient-${color}`} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={color} stopOpacity="1" />
-              <Stop offset="1" stopColor={color} stopOpacity="0.5" />
-            </SvgLinearGradient>
-          </Defs>
-
-          {/* Mesh Grid */}
-          {ticks.map((tick, i) => (
-            <Line
-              key={`h-grid-${i}`}
-              x1={padding.left}
-              y1={getY(tick)}
-              x2={layoutWidth - padding.right}
-              y2={getY(tick)}
-              stroke={theme.subtext}
-              strokeWidth="1"
-              opacity="0.3"
-            />
-          ))}
-          {data.map((_, i) => {
-            const x = type === 'line' ? getX(i) : getBarX(i) + (drawWidth / data.length) / 2;
-            return (
-              <Line
-                key={`v-grid-${i}`}
-                x1={x}
-                y1={padding.top}
-                x2={x}
-                y2={drawHeight + padding.top}
-                stroke={theme.subtext}
-                strokeWidth="1"
-                opacity="0.3"
-                strokeDasharray="4, 4"
-              />
-            );
-          })}
-
-          {/* Y-Axis Labels */}
-          {ticks.map((tick, i) => (
-            <SvgText
-                key={`y-${i}`}
-                x={padding.left - 8}
-                y={getY(tick) + 4}
-                fill={theme.subtext}
-                fontSize="10"
-                fontWeight="600"
-                textAnchor="end"
-            >
-                {tick}
-            </SvgText>
-          ))}
-
-          {/* Target Line */}
-          <Line
-            x1={padding.left}
-            y1={getY(target)}
-            x2={layoutWidth - padding.right}
-            y2={getY(target)}
-            stroke={id !== 'weight' ? (theme.mode === 'dark' ? '#FFFFFF' : '#000000') : theme.subtext}
-            strokeWidth={id !== 'weight' ? "2" : "1"}
-            strokeDasharray={id !== 'weight' ? "" : "4, 4"}
-            opacity={id !== 'weight' ? 1 : 0.3}
-          />
-
-          {id !== 'weight' && (
-            <SvgText
-              x={padding.left - 8}
-              y={getY(target) + 4}
-              fill={theme.mode === 'dark' ? '#FFFFFF' : '#000000'}
-              fontSize="10"
-              fontWeight="bold"
-              textAnchor="end"
-            >
-              {target}
-            </SvgText>
-          )}
-
-          {type === 'line' ? (
-            <>
-              <Path d={areaPath} fill={`url(#gradient-${color})`} />
-              <Path d={linePath} stroke={color} strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-              
-              {/* Active Indicator */}
-              {activeIndex !== null && (
-                <>
-                  <Line
-                    x1={getX(activeIndex)} y1={padding.top}
-                    x2={getX(activeIndex)} y2={drawHeight + padding.top}
-                    stroke={theme.border} strokeWidth="1"
-                  />
-                  <Circle 
-                    cx={getX(activeIndex)} 
-                    cy={getY(data[activeIndex])} 
-                    r="6" 
-                    fill={theme.surface} 
-                    stroke={color} 
-                    strokeWidth="3" 
-                  />
-                </>
-              )}
-            </>
-          ) : (
-            <>
-              {data.map((val, i) => {
-                const barHeight = drawHeight + padding.top - getY(val);
-                const isActive = activeIndex === i;
-                return (
-                  <Rect
-                    key={i}
-                    x={getBarX(i) + (drawWidth/data.length - barWidth)/2}
-                    y={getY(val)}
-                    width={barWidth}
-                    height={barHeight}
-                    fill={color}
-                    fill={`url(#bar-gradient-${color})`}
-                    opacity={activeIndex === null || isActive ? 1 : 0.4}
-                    rx={4}
-                  />
-                );
-              })}
-            </>
-          )}
-
-          {/* X-Axis Labels */}
-          {labels.map((label, index) => {
-            return (
-              <SvgText
-                key={index}
-                x={type === 'line' ? getX(index) : getBarX(index) + (drawWidth/data.length)/2}
-                y={chartHeight - 5}
-                fill={theme.subtext} 
-                fontSize="12"
-                fontWeight="600"
-                textAnchor="middle"
-              >
-                {label}
-              </SvgText>
-            );
-          })}
-        </Svg>
-      </View>
-    </LinearGradient>
-  );
-};
 
 const createStyles = (theme) => StyleSheet.create({
   container: {
@@ -4233,7 +4720,7 @@ const createStyles = (theme) => StyleSheet.create({
     alignItems: 'center',
     borderRadius: 24,
     padding: 14,
-    marginBottom: 16,
+    marginBottom: 8,
     shadowColor: theme.cardShadow,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: theme.shadowOpacity,
@@ -4455,15 +4942,15 @@ const createStyles = (theme) => StyleSheet.create({
     alignItems: 'flex-end',
   },
   progressBarContainer: {
-    height: 10,
+    height: 6,
     backgroundColor: theme.mode === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)',
-    borderRadius: 5,
+    borderRadius: 3,
     marginBottom: 8,
     overflow: 'hidden',
   },
   progressBarFill: {
     height: '100%',
-    borderRadius: 5,
+    borderRadius: 3,
     overflow: 'hidden',
   },
   macroGrid: {
@@ -4480,8 +4967,8 @@ const createStyles = (theme) => StyleSheet.create({
     alignItems: 'center', 
     backgroundColor: theme.surface, 
     borderRadius: 20, 
-    paddingHorizontal: 8, 
-    paddingVertical: 6, 
+    paddingHorizontal: 16, 
+    paddingVertical: 2, 
     borderWidth: 1, 
     borderColor: theme.border 
   },
